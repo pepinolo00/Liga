@@ -7,10 +7,22 @@
   let selectedLeagueMatchday = null;
   let selectedCupRound = null;
 
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = PitchEngine.ensureStateUpgraded(JSON.parse(raw));
+        saveState(parsed);
+        return parsed;
+      }
     } catch (e) {
       console.warn("No se pudo leer el estado guardado:", e);
     }
@@ -27,15 +39,39 @@
     }
   }
 
-  function badgeHTML(club, size = "md") {
+  function badgeHTML(club, size = "md", extraClass = "", dataAttr = "") {
     const bg = `linear-gradient(135deg, ${club.color1} 0%, ${club.color1} 50%, ${club.color2} 50%, ${club.color2} 100%)`;
+    const cls = `club-badge ${size} ${extraClass}`.trim();
     if (club.crest) {
-      return `<div class="club-badge ${size}" style="background:${bg}"><img src="${club.crest}" alt="${club.abbr}" /></div>`;
+      return `<div class="${cls}" style="background:${bg}" ${dataAttr}><img src="${club.crest}" alt="${esc(club.abbr)}" /></div>`;
     }
-    return `<div class="club-badge ${size}" style="background:${bg}"></div>`;
+    return `<div class="${cls}" style="background:${bg}" ${dataAttr}></div>`;
   }
 
-  // Estrellas con relleno proporcional exacto (cero redondeos)
+  // Lightbox pantalla completa para escudos y banderas
+  function openCrestFullscreen(item) {
+    let overlay = document.getElementById("lightbox-overlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "lightbox-overlay";
+      overlay.className = "lightbox-overlay hidden";
+      document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML = `
+      ${badgeHTML(item, "xl")}
+      <h2 class="lightbox-title">${esc(item.name || "")}</h2>
+      ${item.subtitle ? `<p class="lightbox-sub">${esc(item.subtitle)}</p>` : ""}
+      <button class="glass-pill" id="lightbox-close">Cerrar</button>
+    `;
+    overlay.classList.remove("hidden");
+
+    const close = () => overlay.classList.add("hidden");
+    overlay.onclick = (e) => {
+      if (e.target === overlay || e.target.id === "lightbox-close") close();
+    };
+  }
+
   function starsHTML(rating) {
     const exactStars = PitchEngine.cleanFloat(rating / 20);
     const starSvg = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4l2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L12 17.22 6.2 20.27l1.11-6.47-4.7-4.58 6.49-.94L12 2.4z"/></svg>`;
@@ -58,38 +94,205 @@
     return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
   }
 
+  function findMatchById(competition, matchId) {
+    if (competition === "league") {
+      if (state.season.titlePlayoff && state.season.titlePlayoff.id === matchId) {
+        return { match: state.season.titlePlayoff, extraLabel: "Desempate Título · Neutral" };
+      }
+      for (const md of state.season.leagueFixtures) {
+        const m = md.matches.find((x) => x.id === matchId);
+        if (m) return { match: m, extraLabel: `Liga · Jornada ${md.matchday}` };
+      }
+    } else {
+      const roundNames = { prelim: "Preliminar", r16: "Octavos", qf: "Cuartos", sf: "Semifinales", final: "Final" };
+      const rounds = state.season.cup.rounds;
+      for (const rk of Object.keys(rounds)) {
+        for (const tie of rounds[rk]) {
+          const m = tie.matches.find((x) => x.id === matchId);
+          if (m) {
+            const lbl = m.replayNumber > 0
+              ? `Copa · ${roundNames[rk]} · Replay ${m.replayNumber}`
+              : `Copa · ${roundNames[rk]}`;
+            return { match: m, extraLabel: lbl };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function matchCardHTML(match, competition, extraLabel = "") {
     const clubs = PitchEngine.getClubsMap(state);
     const home = clubs[match.homeId];
     const away = clubs[match.awayId];
+    const rivalry = PitchEngine.getRivalry(state, match.homeId, match.awayId);
+    const h2h = PitchEngine.getH2H(state, match.homeId, match.awayId);
+
     const bgStyle = `background: linear-gradient(90deg, ${hexToRgba(home.color1, 0.28)} 0%, rgba(26,26,30,0.88) 38%, rgba(26,26,30,0.88) 62%, ${hexToRgba(away.color1, 0.28)} 100%);`;
     const score = match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs";
 
-    let statusBadge = `<span class="match-status sim-cta">Simular</span>`;
+    let statusBadge = `<button type="button" class="match-status sim-cta" data-quick-sim="1" data-sim-comp="${competition}" data-sim-id="${match.id}">Simular</button>`;
     if (match.played) {
-      statusBadge = `<span class="match-status">${extraLabel || "Final"}</span>`;
+      statusBadge = `<span class="match-status">${esc(extraLabel || "Final")}</span>`;
     } else if (extraLabel) {
-      statusBadge = `<span class="match-status replay-tag">${extraLabel} · Simular</span>`;
+      statusBadge = `<button type="button" class="match-status replay-tag" data-quick-sim="1" data-sim-comp="${competition}" data-sim-id="${match.id}">${esc(extraLabel)} · Simular</button>`;
     }
 
+    const h2hSummary = h2h.played > 0
+      ? `H2H: ${h2h.played} PJ · ${esc(home.abbr)} ${h2h.aWins}-${h2h.draws}E-${h2h.bWins} ${esc(away.abbr)}`
+      : `Primer enfrentamiento oficial`;
+
     return `
-      <article class="match-card ${match.played ? "played" : ""}" style="${bgStyle}"
-        data-sim-comp="${competition}" data-sim-id="${match.id}">
-        <div class="match-side">
-          ${badgeHTML(home, "md")}
-          <span class="match-abbr">${home.abbr}</span>
-          <span class="match-name">${home.name}</span>
+      <article class="match-card ${match.played ? "played" : ""} ${rivalry ? "rivalry-card" : ""}" style="${bgStyle}"
+        data-preview-comp="${competition}" data-preview-id="${match.id}">
+        ${rivalry ? `<div class="rivalry-banner">★ ${esc(rivalry.name)}</div>` : ""}
+        <div class="match-grid">
+          <div class="match-side">
+            ${badgeHTML(home, "md")}
+            <span class="match-abbr">${esc(home.abbr)}</span>
+            <span class="match-name">${esc(home.name)}</span>
+          </div>
+          <div class="match-center">
+            <div class="match-score">${score}</div>
+            ${statusBadge}
+          </div>
+          <div class="match-side">
+            ${badgeHTML(away, "md")}
+            <span class="match-abbr">${esc(away.abbr)}</span>
+            <span class="match-name">${esc(away.name)}</span>
+          </div>
         </div>
-        <div class="match-center">
-          <div class="match-score">${score}</div>
-          ${statusBadge}
-        </div>
-        <div class="match-side">
-          ${badgeHTML(away, "md")}
-          <span class="match-abbr">${away.abbr}</span>
-          <span class="match-name">${away.name}</span>
+        <div class="match-h2h-strip">
+          <span>${h2hSummary}</span>
+          <span class="match-h2h-cta">Previa ›</span>
         </div>
       </article>`;
+  }
+
+  // Vista Previa con Cara a Cara (H2H) completo
+  function openMatchPreviewModal(competition, matchId) {
+    const found = findMatchById(competition, matchId);
+    if (!found) return;
+    const { match, extraLabel } = found;
+    const clubs = PitchEngine.getClubsMap(state);
+    const home = clubs[match.homeId];
+    const away = clubs[match.awayId];
+    const rivalry = PitchEngine.getRivalry(state, home.id, away.id);
+    const h2h = PitchEngine.getH2H(state, home.id, away.id);
+
+    const overlay = document.getElementById("modal-overlay");
+    const sheet = document.getElementById("modal-sheet");
+    overlay.classList.remove("hidden");
+
+    const heroBg = `background: linear-gradient(90deg, ${hexToRgba(home.color1, 0.34)} 0%, rgba(24,24,28,0.9) 42%, rgba(24,24,28,0.9) 58%, ${hexToRgba(away.color1, 0.34)} 100%);`;
+    const total = h2h.played || 1;
+    const pHome = h2h.played ? (h2h.aWins / total) * 100 : 33.3;
+    const pDraw = h2h.played ? (h2h.draws / total) * 100 : 33.4;
+    const pAway = h2h.played ? (h2h.bWins / total) * 100 : 33.3;
+
+    let recentHTML = "";
+    if (!h2h.recent.length) {
+      recentHTML = `<div style="font-size:12px;color:var(--text-dim);text-align:center;padding:8px 0;">Aún no han disputado partidos entre sí.</div>`;
+    } else {
+      h2h.recent.slice(0, 6).forEach((rec) => {
+        const rh = clubs[rec.homeId] || { abbr: "???" };
+        const ra = clubs[rec.awayId] || { abbr: "???" };
+        recentHTML += `
+          <div class="h2h-recent-item">
+            <span style="color:var(--text-dim);">T${rec.season} · ${esc(rec.label)}</span>
+            <strong>${esc(rh.abbr)} ${rec.homeGoals} - ${rec.awayGoals} ${esc(ra.abbr)}</strong>
+          </div>`;
+      });
+    }
+
+    sheet.innerHTML = `
+      <div class="modal-header">
+        <div>
+          <h3>${rivalry ? `★ ${esc(rivalry.name)}` : "Vista Previa · Cara a Cara"}</h3>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">${esc(extraLabel)}${match.neutral ? " · Sede Neutral" : ""}</div>
+        </div>
+        <button class="glass-pill" id="modal-close">Cerrar</button>
+      </div>
+
+      <div class="h2h-hero" style="${heroBg}">
+        <div class="match-side">
+          ${badgeHTML(home, "md", "tappable", `data-zoom-club="${home.id}"`)}
+          <span class="match-abbr">${esc(home.abbr)}</span>
+          <span class="match-name">${esc(home.name)}</span>
+        </div>
+        <div class="h2h-hero-score">${match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs"}</div>
+        <div class="match-side">
+          ${badgeHTML(away, "md", "tappable", `data-zoom-club="${away.id}"`)}
+          <span class="match-abbr">${esc(away.abbr)}</span>
+          <span class="match-name">${esc(away.name)}</span>
+        </div>
+      </div>
+
+      <div class="glass-surface stat-card" style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="stat-card-title">Historial Directo</span>
+          <strong style="font-size:13px;">${h2h.played} partido(s)</strong>
+        </div>
+
+        <div class="h2h-bar-wrap">
+          <div class="h2h-seg" style="width:${pHome}%;background:${home.color1};"></div>
+          <div class="h2h-seg" style="width:${pDraw}%;background:rgba(255,255,255,0.28);"></div>
+          <div class="h2h-seg" style="width:${pAway}%;background:${away.color1};"></div>
+        </div>
+
+        <div class="h2h-tri">
+          <div>
+            <strong>${h2h.aWins}</strong>
+            <span>Victorias ${esc(home.abbr)}</span>
+          </div>
+          <div>
+            <strong>${h2h.draws}</strong>
+            <span>Empates</span>
+          </div>
+          <div>
+            <strong>${h2h.bWins}</strong>
+            <span>Victorias ${esc(away.abbr)}</span>
+          </div>
+        </div>
+
+        <div class="h2h-goals-grid">
+          <div class="glass-surface" style="padding:10px;border-radius:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--text-dim);">${esc(home.abbr)}</div>
+            <div style="font-size:14px;font-weight:700;margin-top:3px;">${h2h.aGoalsFor} GF · ${h2h.aGoalsAgainst} GC</div>
+          </div>
+          <div class="glass-surface" style="padding:10px;border-radius:12px;text-align:center;">
+            <div style="font-size:11px;color:var(--text-dim);">${esc(away.abbr)}</div>
+            <div style="font-size:14px;font-weight:700;margin-top:3px;">${h2h.bGoalsFor} GF · ${h2h.bGoalsAgainst} GC</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Últimos encuentros</div>
+      <div style="margin-bottom:14px;">${recentHTML}</div>
+
+      ${!match.played ? `
+        <button class="glass-pill primary" id="btn-sim-from-preview" style="width:100%;justify-content:center;padding:12px;">
+          Simular partido ahora
+        </button>` : ""}
+    `;
+
+    document.getElementById("modal-close").onclick = () => overlay.classList.add("hidden");
+    sheet.querySelectorAll("[data-zoom-club]").forEach((el) => {
+      el.onclick = () => {
+        const c = clubs[el.dataset.zoomClub];
+        if (c) openCrestFullscreen({ ...c, subtitle: `${c.abbr} · Fundado ${c.founded}` });
+      };
+    });
+
+    const simBtn = document.getElementById("btn-sim-from-preview");
+    if (simBtn) {
+      simBtn.onclick = () => {
+        PitchEngine.simulateSingleMatch(state, competition, matchId);
+        saveState();
+        render();
+        openMatchPreviewModal(competition, matchId);
+      };
+    }
   }
 
   function render() {
@@ -131,7 +334,7 @@
         <div class="glass-surface action-bar" style="flex-direction:column;align-items:stretch;gap:12px;">
           <div class="action-meta">
             <strong>Temporada ${last.season} completada</strong>
-            Liga: ${last.leagueChamp} · Copa: ${last.cupChamp}
+            Liga: ${esc(last.leagueChamp)} · Copa: ${esc(last.cupChamp)}
             ${last.isDouble ? " · ¡DOBLETE!" : ""}
             ${last.calibrated ? " · Calibración de 5 años aplicada" : ""}
           </div>
@@ -155,8 +358,8 @@
       html += `
         <div class="glass-surface action-bar">
           <div class="action-meta">
-            <strong>${stage.label}</strong>
-            ${pendingCount} partido(s) pendiente(s) · Toca uno o simula todos
+            <strong>${esc(stage.label)}</strong>
+            ${pendingCount} pendiente(s) · Toca tarjeta para previa H2H
           </div>
           <button class="glass-pill primary" id="btn-sim-stage">
             ${pendingCount === (isLeague ? 10 : state.season.cup.rounds[stage.roundKey].length) ? "Simular todo" : "Simular restantes"}
@@ -183,7 +386,6 @@
       }
     }
 
-    // Navegador rápido de jornadas anteriores de Liga
     const activeMd = selectedLeagueMatchday || (stage && stage.type === "league" ? stage.matchday : 38);
     html += `<div class="section-label">Explorar Jornadas de Liga</div>`;
     html += `<div class="pill-nav-row">`;
@@ -296,7 +498,7 @@
           <td class="col-club">
             <div class="table-club-cell">
               ${badgeHTML(club, "sm")}
-              <strong>${club.abbr}</strong>
+              <strong>${esc(club.abbr)}</strong>
             </div>
           </td>
           <td>${row.played}</td>
@@ -332,8 +534,9 @@
 
   function renderClubes(title, subtitle, left, right, main) {
     title.textContent = "Banco de Clubes";
-    subtitle.textContent = `${state.clubs.length} registrados · 20 en Liga`;
-    right.innerHTML = `<button class="glass-pill primary" id="btn-new-club">+ Crear</button>`;
+    subtitle.textContent = `${state.clubs.length} registrados · ${(state.rivalries || []).length} clásico(s)`;
+    left.innerHTML = `<button class="glass-pill sm" id="btn-manage-rivalries">★ Clásicos</button>`;
+    right.innerHTML = `<button class="glass-pill primary sm" id="btn-new-club">+ Crear</button>`;
 
     const activeSet = new Set(state.activeLeagueIds);
     const sorted = [...state.clubs].sort((a, b) => b.rating - a.rating);
@@ -347,8 +550,8 @@
           <div class="club-row-left">
             ${badgeHTML(club, "md")}
             <div class="club-row-info">
-              <strong>${club.name}<span class="badge-tag ${inLeague ? "" : "bank"}">${inLeague ? "Liga" : "Banco"}</span></strong>
-              <span>${club.abbr} · Fundado ${club.founded}</span>
+              <strong>${esc(club.name)}<span class="badge-tag ${inLeague ? "" : "bank"}">${inLeague ? "Liga" : "Banco"}</span></strong>
+              <span>${esc(club.abbr)} · Fundado ${club.founded}</span>
             </div>
           </div>
           <div class="club-row-right">
@@ -361,29 +564,96 @@
     main.innerHTML = html;
 
     document.getElementById("btn-new-club").onclick = () => openClubModal(null);
+    document.getElementById("btn-manage-rivalries").onclick = () => openRivalriesModal(null);
     main.querySelectorAll("[data-open-club]").forEach((el) => {
       el.onclick = () => { viewingClubId = el.dataset.openClub; render(); };
     });
   }
 
   function renderClubProfile(title, subtitle, left, right, main) {
-    const club = PitchEngine.getClubsMap(state)[viewingClubId];
+    const clubs = PitchEngine.getClubsMap(state);
+    const club = clubs[viewingClubId];
     if (!club) { viewingClubId = null; render(); return; }
 
     title.textContent = "Perfil de Club";
     subtitle.textContent = club.abbr;
-    left.innerHTML = `<button class="glass-pill" id="btn-back-clubs">‹ Volver</button>`;
-    right.innerHTML = `<button class="glass-pill" id="btn-edit-club">Editar</button>`;
+    left.innerHTML = `<button class="glass-pill sm" id="btn-back-clubs">‹ Volver</button>`;
+    right.innerHTML = `<button class="glass-pill sm" id="btn-edit-club">Editar</button>`;
 
     const heroBg = `background: radial-gradient(circle at 30% 10%, ${hexToRgba(club.color1, 0.45)}, transparent 60%), radial-gradient(circle at 80% 30%, ${hexToRgba(club.color2, 0.32)}, transparent 65%), rgba(20,20,24,0.8);`;
     const exactRating = PitchEngine.formatExact(club.rating);
     const exactStars = PitchEngine.formatExact(club.rating / 20);
 
+    // Clásicos de este club
+    const clubRivalries = PitchEngine.getClubRivalries(state, club.id);
+    let rivalriesHTML = "";
+    if (!clubRivalries.length) {
+      rivalriesHTML = `<div class="glass-surface history-card" style="font-size:12px;color:var(--text-dim);text-align:center;">Sin clásicos registrados todavía.</div>`;
+    } else {
+      clubRivalries.forEach((riv) => {
+        const rivalId = riv.clubAId === club.id ? riv.clubBId : riv.clubAId;
+        const rival = clubs[rivalId];
+        if (!rival) return;
+        const h2h = PitchEngine.getH2H(state, club.id, rival.id);
+        rivalriesHTML += `
+          <div class="glass-surface rivalry-item">
+            <div class="rivalry-item-left" style="cursor:pointer;" data-open-rival="${rival.id}">
+              ${badgeHTML(rival, "sm")}
+              <div>
+                <div style="font-size:13px;font-weight:700;">${esc(rival.name)}</div>
+                <div style="font-size:11px;color:var(--gold);">★ ${esc(riv.name)}</div>
+              </div>
+            </div>
+            <div style="text-align:right;font-size:11px;font-variant-numeric:tabular-nums;">
+              <strong>${h2h.aWins}G - ${h2h.draws}E - ${h2h.bWins}P</strong>
+              <div style="color:var(--text-dim);">${h2h.aGoalsFor} GF · ${h2h.aGoalsAgainst} GC</div>
+            </div>
+          </div>`;
+      });
+    }
+
+    // Registro histórico de cambios de escudo y nombre
+    const idHistory = club.identityHistory || [];
+    let identityHTML = "";
+    if (!idHistory.length) {
+      identityHTML = `<div class="glass-surface history-card" style="font-size:12px;color:var(--text-dim);text-align:center;">Sin cambios de nombre o escudo registrados.</div>`;
+    } else {
+      idHistory.forEach((entry, idx) => {
+        const prevSnap = { name: entry.prevName, abbr: entry.prevAbbr, color1: entry.prevColor1, color2: entry.prevColor2, crest: entry.prevCrest };
+        const nextSnap = { name: entry.newName, abbr: entry.newAbbr, color1: entry.newColor1, color2: entry.newColor2, crest: entry.newCrest };
+        identityHTML += `
+          <div class="glass-surface identity-entry">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:12px;">Temporada ${entry.season}</strong>
+              <span class="badge-tag bank">${esc(entry.changes.join(" · "))}</span>
+            </div>
+            <div class="identity-compare">
+              <div class="identity-side">
+                ${badgeHTML(prevSnap, "sm", "tappable", `data-hist-idx="${idx}" data-hist-side="prev"`)}
+                <div>
+                  <div style="font-weight:600;">${esc(entry.prevName)}</div>
+                  <div style="font-size:10px;color:var(--text-dim);">${esc(entry.prevAbbr)}</div>
+                </div>
+              </div>
+              <span class="identity-arrow">→</span>
+              <div class="identity-side">
+                ${badgeHTML(nextSnap, "sm", "tappable", `data-hist-idx="${idx}" data-hist-side="next"`)}
+                <div>
+                  <div style="font-weight:600;">${esc(entry.newName)}</div>
+                  <div style="font-size:10px;color:var(--text-dim);">${esc(entry.newAbbr)}</div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      });
+    }
+
     main.innerHTML = `
       <section class="glass-surface profile-hero" style="${heroBg}">
-        ${badgeHTML(club, "lg")}
-        <h2>${club.name}</h2>
-        <div class="profile-meta-pill">${club.abbr} · Fundado ${club.founded}</div>
+        ${badgeHTML(club, "lg", "tappable", `id="profile-main-badge"`)}
+        <div class="profile-badge-hint">Toca el escudo para verlo en pantalla completa</div>
+        <h2>${esc(club.name)}</h2>
+        <div class="profile-meta-pill">${esc(club.abbr)} · Fundado ${club.founded}</div>
       </section>
 
       <section class="glass-surface rating-card">
@@ -424,10 +694,44 @@
           <div class="stat-card-value">${club.doubles}</div>
         </div>
         <div style="font-size:28px;">🏆</div>
-      </div>`;
+      </div>
+
+      <div class="section-header-row">
+        <span class="section-label">Clásicos y Rivalidades</span>
+        <button class="glass-pill sm" id="btn-add-club-rivalry">+ Clásico</button>
+      </div>
+      ${rivalriesHTML}
+
+      <div class="section-label">Historial de Escudo y Nombre</div>
+      ${identityHTML}
+    `;
 
     document.getElementById("btn-back-clubs").onclick = () => { viewingClubId = null; render(); };
     document.getElementById("btn-edit-club").onclick = () => openClubModal(club);
+    document.getElementById("btn-add-club-rivalry").onclick = () => openRivalriesModal(club.id);
+
+    document.getElementById("profile-main-badge").onclick = () => {
+      openCrestFullscreen({ ...club, subtitle: `${club.abbr} · Fundado ${club.founded}` });
+    };
+
+    main.querySelectorAll("[data-open-rival]").forEach((el) => {
+      el.onclick = () => { viewingClubId = el.dataset.openRival; render(); };
+    });
+
+    main.querySelectorAll("[data-hist-idx]").forEach((el) => {
+      el.onclick = () => {
+        const entry = idHistory[Number(el.dataset.histIdx)];
+        const isPrev = el.dataset.histSide === "prev";
+        openCrestFullscreen({
+          name: isPrev ? entry.prevName : entry.newName,
+          abbr: isPrev ? entry.prevAbbr : entry.newAbbr,
+          color1: isPrev ? entry.prevColor1 : entry.newColor1,
+          color2: isPrev ? entry.prevColor2 : entry.newColor2,
+          crest: isPrev ? entry.prevCrest : entry.newCrest,
+          subtitle: isPrev ? `Escudo anterior · Antes de Temp. ${entry.season}` : `Escudo actualizado · Temp. ${entry.season}`
+        });
+      };
+    });
   }
 
   function renderHistorial(title, subtitle, left, right, main) {
@@ -440,7 +744,7 @@
         <div class="stat-card-title">Récord de Replays en Copa</div>
         ${rec
           ? `<div style="margin-top:6px;font-weight:700;font-size:15px;">${rec.replays} replay(s) · Temp. ${rec.season}</div>
-             <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">${rec.clubA} vs ${rec.clubB} (${rec.roundKey.toUpperCase()})</div>`
+             <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">${esc(rec.clubA)} vs ${esc(rec.clubB)} (${esc(rec.roundKey.toUpperCase())})</div>`
           : `<div style="margin-top:6px;font-size:13px;color:var(--text-dim);">Aún no ha habido replays en Copa.</div>`}
       </div>
 
@@ -461,10 +765,10 @@
               <strong>Temporada ${h.season}</strong>
               ${h.isDouble ? `<span class="badge-tag">Doblete</span>` : ""}
             </div>
-            <div class="history-row"><span>Liga</span><strong>${h.leagueChamp}</strong></div>
-            <div class="history-row"><span style="color:var(--text-dim);">Subcampeón Liga</span><span>${h.leagueRunner}</span></div>
-            <div class="history-row"><span>Copa</span><strong>${h.cupChamp}</strong></div>
-            <div class="history-row"><span style="color:var(--text-dim);">Subcampeón Copa</span><span>${h.cupRunner}</span></div>
+            <div class="history-row"><span>Liga</span><strong>${esc(h.leagueChamp)}</strong></div>
+            <div class="history-row"><span style="color:var(--text-dim);">Subcampeón Liga</span><span>${esc(h.leagueRunner)}</span></div>
+            <div class="history-row"><span>Copa</span><strong>${esc(h.cupChamp)}</strong></div>
+            <div class="history-row"><span style="color:var(--text-dim);">Subcampeón Copa</span><span>${esc(h.cupRunner)}</span></div>
           </div>`;
       });
     }
@@ -491,7 +795,7 @@
         try {
           const parsed = JSON.parse(reader.result);
           if (parsed && parsed.clubs && parsed.season) {
-            state = parsed;
+            state = PitchEngine.ensureStateUpgraded(parsed);
             saveState();
             render();
           }
@@ -504,19 +808,118 @@
   }
 
   function bindMatchCardClicks(container) {
-    container.querySelectorAll("[data-sim-id]").forEach((card) => {
-      if (card.classList.contains("played")) return;
-      card.onclick = () => {
-        const comp = card.dataset.simComp;
-        const id = card.dataset.simId;
-        PitchEngine.simulateSingleMatch(state, comp, id);
+    // Botón rápido "Simular" dentro de la tarjeta
+    container.querySelectorAll("[data-quick-sim]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        PitchEngine.simulateSingleMatch(state, btn.dataset.simComp, btn.dataset.simId);
         saveState();
         render();
       };
     });
+
+    // Tocar la tarjeta abre la Vista Previa Cara a Cara (H2H)
+    container.querySelectorAll("[data-preview-id]").forEach((card) => {
+      card.onclick = () => {
+        openMatchPreviewModal(card.dataset.previewComp, card.dataset.previewId);
+      };
+    });
   }
 
-  // Modal de Crear / Editar Club (incluye carga de escudo optimizada)
+  // Modal de gestión de Clásicos
+  function openRivalriesModal(preselectClubId = null) {
+    const overlay = document.getElementById("modal-overlay");
+    const sheet = document.getElementById("modal-sheet");
+    overlay.classList.remove("hidden");
+
+    const clubs = PitchEngine.getClubsMap(state);
+    const sortedClubs = [...state.clubs].sort((a, b) => a.name.localeCompare(b.name));
+
+    const optionsHTML = (selectedId) =>
+      sortedClubs.map((c) => `<option value="${c.id}" ${c.id === selectedId ? "selected" : ""}>${esc(c.name)} (${esc(c.abbr)})</option>`).join("");
+
+    const defaultA = preselectClubId || (sortedClubs[0] && sortedClubs[0].id);
+    const defaultB = (sortedClubs.find((c) => c.id !== defaultA) || sortedClubs[0]).id;
+
+    let listHTML = "";
+    if (!(state.rivalries || []).length) {
+      listHTML = `<div style="font-size:12px;color:var(--text-dim);text-align:center;padding:10px 0;">Aún no has creado ningún clásico.</div>`;
+    } else {
+      state.rivalries.forEach((riv) => {
+        const a = clubs[riv.clubAId];
+        const b = clubs[riv.clubBId];
+        if (!a || !b) return;
+        listHTML += `
+          <div class="glass-surface rivalry-item">
+            <div class="rivalry-item-left">
+              ${badgeHTML(a, "xs")}
+              ${badgeHTML(b, "xs")}
+              <div>
+                <div style="font-size:13px;font-weight:700;">${esc(a.abbr)} vs ${esc(b.abbr)}</div>
+                <div style="font-size:11px;color:var(--gold);">★ ${esc(riv.name)}</div>
+              </div>
+            </div>
+            <button class="glass-pill danger sm" data-del-riv="${riv.id}">Quitar</button>
+          </div>`;
+      });
+    }
+
+    sheet.innerHTML = `
+      <div class="modal-header">
+        <h3>★ Clásicos y Rivalidades</h3>
+        <button class="glass-pill" id="modal-close">Cerrar</button>
+      </div>
+      <form id="rivalry-form" style="margin-bottom:16px;">
+        <div class="form-group">
+          <label>Nombre del Clásico</label>
+          <input class="form-input" id="r-name" placeholder="Ej. Clásico de Agapito" value="" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Club A</label>
+            <select class="form-input" id="r-club-a">${optionsHTML(defaultA)}</select>
+          </div>
+          <div class="form-group">
+            <label>Club B</label>
+            <select class="form-input" id="r-club-b">${optionsHTML(defaultB)}</select>
+          </div>
+        </div>
+        <button type="submit" class="glass-pill primary" style="width:100%;justify-content:center;padding:11px;">
+          Guardar Clásico
+        </button>
+      </form>
+      <div class="section-label">Clásicos activos</div>
+      <div>${listHTML}</div>
+    `;
+
+    document.getElementById("modal-close").onclick = () => overlay.classList.add("hidden");
+
+    document.getElementById("rivalry-form").onsubmit = (e) => {
+      e.preventDefault();
+      const aId = document.getElementById("r-club-a").value;
+      const bId = document.getElementById("r-club-b").value;
+      const name = document.getElementById("r-name").value.trim();
+      if (aId === bId) {
+        alert("Elige dos clubes distintos para crear un clásico.");
+        return;
+      }
+      PitchEngine.addRivalry(state, aId, bId, name);
+      saveState();
+      render();
+      openRivalriesModal(preselectClubId);
+    };
+
+    sheet.querySelectorAll("[data-del-riv]").forEach((btn) => {
+      btn.onclick = () => {
+        PitchEngine.removeRivalry(state, btn.dataset.delRiv);
+        saveState();
+        render();
+        openRivalriesModal(preselectClubId);
+      };
+    });
+  }
+
+  // Modal de Crear / Editar Club (registra cambios de nombre y escudo)
   function openClubModal(club) {
     const isEdit = Boolean(club);
     let crestDataUrl = club ? club.crest : null;
@@ -533,12 +936,12 @@
       <form id="club-form">
         <div class="form-group">
           <label>Nombre completo</label>
-          <input class="form-input" id="f-name" required value="${club ? club.name : ""}" placeholder="Ej. Agapito's Force" />
+          <input class="form-input" id="f-name" required value="${club ? esc(club.name) : ""}" placeholder="Ej. Agapito's Force" />
         </div>
         <div class="form-row">
           <div class="form-group">
             <label>Abreviación (3 a 4 letras)</label>
-            <input class="form-input" id="f-abbr" required minlength="3" maxlength="4" style="text-transform:uppercase" value="${club ? club.abbr : ""}" placeholder="AGP" />
+            <input class="form-input" id="f-abbr" required minlength="3" maxlength="4" style="text-transform:uppercase" value="${club ? esc(club.abbr) : ""}" placeholder="AGP" />
           </div>
           <div class="form-group">
             <label>Año de fundación</label>
@@ -595,6 +998,28 @@
       const color2 = document.getElementById("f-c2").value;
 
       if (isEdit) {
+        const changes = [];
+        if (name !== club.name || abbr !== club.abbr) changes.push("Nombre");
+        if (crestDataUrl !== club.crest) changes.push("Escudo");
+
+        if (changes.length > 0) {
+          if (!Array.isArray(club.identityHistory)) club.identityHistory = [];
+          club.identityHistory.unshift({
+            season: state.seasonNumber,
+            changes,
+            prevName: club.name,
+            newName: name,
+            prevAbbr: club.abbr,
+            newAbbr: abbr,
+            prevCrest: club.crest,
+            newCrest: crestDataUrl,
+            prevColor1: club.color1,
+            prevColor2: club.color2,
+            newColor1: color1,
+            newColor2: color2
+          });
+        }
+
         club.name = name;
         club.abbr = abbr;
         club.founded = founded;
@@ -613,7 +1038,6 @@
     };
   }
 
-  // Selector de 20 clubes desde el Banco (disponible al cierre de cada temporada)
   function openLeagueSelectorModal() {
     const overlay = document.getElementById("modal-overlay");
     const sheet = document.getElementById("modal-sheet");
@@ -629,7 +1053,7 @@
           <label class="club-row glass-surface" style="margin-bottom:6px;">
             <div class="club-row-left">
               ${badgeHTML(c, "sm")}
-              <span><strong>${c.name}</strong> (${c.abbr})</span>
+              <span><strong>${esc(c.name)}</strong> (${esc(c.abbr)})</span>
             </div>
             <input type="checkbox" data-pick-club="${c.id}" ${checked ? "checked" : ""} />
           </label>`;
@@ -665,14 +1089,14 @@
     drawList();
   }
 
-  // Comprime escudos a 160x160 para no saturar localStorage
+  // Comprime escudos a 384x384 para mantener nitidez en pantalla completa sin saturar localStorage
   function compressCrestImage(file, cb) {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const size = 160;
+        const size = 384;
         canvas.width = size;
         canvas.height = size;
         const ctx = canvas.getContext("2d");
@@ -687,7 +1111,11 @@
     reader.readAsDataURL(file);
   }
 
-  // Navegación por pestañas
+  // Cerrar modal tocando el fondo borroso
+  document.getElementById("modal-overlay").onclick = (e) => {
+    if (e.target.id === "modal-overlay") e.target.classList.add("hidden");
+  };
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.onclick = () => {
       currentTab = btn.dataset.tab;
