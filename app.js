@@ -98,10 +98,11 @@
     });
   }
 
-  function renderClubBadge(club, size, extraAttrs) {
+  function renderClubBadge(club, size, extraAttrs, extraClass) {
     const sz = size || "md";
+    const cls = extraClass ? ` ${extraClass}` : "";
     if (!club) {
-      return `<div class="club-badge ${sz}" style="background:rgba(255,255,255,0.1)"><span>?</span></div>`;
+      return `<div class="club-badge ${sz}${cls}" style="background:rgba(255,255,255,0.1)"><span>?</span></div>`;
     }
     const c1 = club.colorPrimary || "#0a84ff";
     const c2 = club.colorSecondary || "#1c1c24";
@@ -110,7 +111,7 @@
 
     if (club.crest) {
       return `
-        <div class="club-badge ${sz} has-crest" ${attrs}>
+        <div class="club-badge ${sz} has-crest${cls}" ${attrs}>
           <span class="crest-tint-layer" style="background:${grad}"></span>
           <img src="${club.crest}" alt="${esc(club.name)}">
         </div>
@@ -119,7 +120,7 @@
 
     const fontSize = sz === "xs" ? "9px" : sz === "sm" ? "11px" : sz === "lg" ? "26px" : "14px";
     return `
-      <div class="club-badge ${sz}" style="background:${grad}" ${attrs}>
+      <div class="club-badge ${sz}${cls}" style="background:${grad}" ${attrs}>
         <span style="position:relative;z-index:2;font-weight:850;font-size:${fontSize};letter-spacing:0.03em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.55)">${esc(club.abbr || club.name.slice(0, 3).toUpperCase())}</span>
       </div>
     `;
@@ -236,7 +237,6 @@
     const activeNavId = UI.view === "club-profile" ? "clubs" : UI.view;
     const currentNav = NAV_ITEMS.find((n) => n.id === activeNavId) || NAV_ITEMS[0];
 
-    // Left Back Button when in Club Profile
     if (UI.view === "club-profile") {
       els.topBarLeft.innerHTML = `
         <button class="glass-pill sm" data-action="go-back">‹ Volver</button>
@@ -249,14 +249,12 @@
       `;
     }
 
-    // Pill button icon & label
     const pillMedia = currentNav.mediaKey && state.media[currentNav.mediaKey];
     els.navPillIcon.innerHTML = pillMedia
       ? `<img src="${pillMedia}" alt="">`
       : currentNav.fallbackIcon;
     els.navPillLabel.textContent = currentNav.label;
 
-    // Popover menu items
     els.navList.innerHTML = NAV_ITEMS.map((item) => {
       if (item.divider) return `<div class="nav-menu-divider"></div>`;
       const isActive = item.id === activeNavId;
@@ -272,7 +270,6 @@
       `;
     }).join("");
 
-    // Header Title & Emblem
     let title = "PitchSim";
     let subtitle = `Temporada ${state.seasonNumber}`;
     let emblemHtml = "";
@@ -300,7 +297,7 @@
       const club = PitchEngine.getClubById(state, UI.selectedClubId);
       title = club ? club.name : "Perfil del Club";
       subtitle = club ? `${club.stadium || "Estadio"} · ${club.inLeague ? "Primera División" : "Banco de Clubes"}` : "";
-      emblemHtml = renderClubBadge(club, "md", club ? `data-lightbox-club="${club.id}" class="club-badge md tappable"` : "");
+      emblemHtml = renderClubBadge(club, "md", club ? `data-lightbox-club="${club.id}"` : "", club ? "tappable" : "");
     } else if (UI.view === "ajustes") {
       title = "Ajustes";
       subtitle = "Identidad visual, respaldos y datos";
@@ -1140,34 +1137,31 @@
           </div>
         </div>
 
-        <div class="form-row">
+        ${!isEdit ? `
+          <div class="form-row">
+            <div class="form-group">
+              <label>Año de Fundación</label>
+              <input class="form-input" type="number" name="founded" min="1850" max="2099" value="2027">
+            </div>
+            <div class="form-group">
+              <label>Destino</label>
+              <select class="form-input" name="inLeague">
+                <option value="true" selected>Primera División</option>
+                <option value="false">Banco de Clubes</option>
+              </select>
+            </div>
+          </div>
+        ` : `
           <div class="form-group">
             <label>Año de Fundación</label>
-            <input class="form-input" type="number" name="founded" min="1850" max="2099" value="${existing ? existing.founded : 2027}">
+            <input class="form-input" type="number" name="founded" min="1850" max="2099" value="${existing.founded || 2027}">
           </div>
-          <div class="form-group">
-            <label>Valoración Inicial (40-95)</label>
-            ${isEdit
-              ? `<div class="locked-rating-box"><span>${Math.round(existing.rating)} OVR</span><span style="font-size:11px;color:var(--text-dim)">🔒 Dinámica</span></div>`
-              : `<input class="form-input" type="number" name="rating" min="40" max="95" value="72">`
-            }
-          </div>
-        </div>
+        `}
 
         <div class="form-group">
           <label>Escudo (PNG transparente recomendado)</label>
           <input class="form-input" type="file" name="crestFile" accept="image/*">
         </div>
-
-        ${!isEdit ? `
-          <div class="form-group">
-            <label>Destino</label>
-            <select class="form-input" name="inLeague">
-              <option value="true" selected>Primera División (Liga)</option>
-              <option value="false">Banco de Clubes</option>
-            </select>
-          </div>
-        ` : ""}
 
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
           <button type="button" class="glass-pill" data-action="close-modal">Cancelar</button>
@@ -1291,14 +1285,12 @@
     document.addEventListener("click", (e) => {
       const target = e.target;
 
-      // Nav menu item
       const navEl = target.closest("[data-nav]");
       if (navEl) {
         navigateTo(navEl.dataset.nav);
         return;
       }
 
-      // Lightbox club
       const lbClub = target.closest("[data-lightbox-club]");
       if (lbClub) {
         e.stopPropagation();
@@ -1316,7 +1308,6 @@
         return;
       }
 
-      // Lightbox media
       const lbMedia = target.closest("[data-lightbox-media]");
       if (lbMedia) {
         e.stopPropagation();
@@ -1332,7 +1323,6 @@
         return;
       }
 
-      // Subtabs
       const subtabEl = target.closest("[data-subtab]");
       if (subtabEl) {
         const group = subtabEl.dataset.subtab;
@@ -1344,7 +1334,6 @@
         return;
       }
 
-      // Specific button actions (checked before row/card taps)
       const actionEl = target.closest("[data-action]");
       if (actionEl) {
         const action = actionEl.dataset.action;
@@ -1488,7 +1477,6 @@
         }
       }
 
-      // Open Club Profile
       const openClubEl = target.closest("[data-open-club]");
       if (openClubEl) {
         closeModal();
@@ -1496,7 +1484,6 @@
       }
     });
 
-    // Form Submissions (Club & Rivalry)
     document.addEventListener("submit", async (e) => {
       if (e.target.id === "club-form") {
         e.preventDefault();
@@ -1529,7 +1516,6 @@
         if (clubId) {
           PitchEngine.updateClub(state, clubId, payload);
         } else {
-          payload.rating = Math.min(95, Math.max(40, parseInt(fd.get("rating"), 10) || 72));
           payload.inLeague = fd.get("inLeague") !== "false";
           PitchEngine.createClub(state, payload);
         }
@@ -1548,7 +1534,6 @@
       }
     });
 
-    // File Inputs (Media uploads & JSON import)
     document.addEventListener("change", async (e) => {
       const mediaKey = e.target.dataset && e.target.dataset.mediaUpload;
       if (mediaKey && e.target.files && e.target.files[0]) {
@@ -1617,7 +1602,7 @@
 
     const missingIds = Object.keys(els).filter((k) => !els[k]);
     if (missingIds.length) {
-      showBootError(`Tu index.html no coincide con app.js (faltan elementos: ${missingIds.join(", ")}). Pídeme index.html para sincronizarlo.`);
+      showBootError(`Tu index.html no coincide con app.js (faltan elementos: ${missingIds.join(", ")}).`);
       return;
     }
 
