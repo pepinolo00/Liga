@@ -473,7 +473,7 @@
     const activeIds = active.map((c) => c.id);
     const ligaRounds = generateLigaRounds(activeIds, state.seasonNumber);
 
-    // En Copa participan todos los clubes registrados (Liga + Banco) para darle más vida
+    // En Copa participan todos los clubes registrados (Liga + Banco)
     const copaPool = state.clubs.map((c) => c.id);
     const copaRounds = generateCopaRounds(copaPool, state.seasonNumber);
 
@@ -545,7 +545,6 @@
       if (a > b + remB2 || b > a + remA) return { home: a, away: b };
     }
 
-    // Muerte súbita
     let safety = 0;
     while (a === b && safety < 25) {
       safety++;
@@ -613,7 +612,6 @@
     const rivalry = getRivalry(state, home.id, away.id);
     const isKnockout = comp === "copa" || comp === "supercopa";
 
-    // Ventaja local ajustada por aforo
     const capBoost = match.neutralVenue ? 0 : clamp((home.capacity - 20000) / 140000, -0.05, 0.28);
     const homeBoost = match.neutralVenue ? 0 : 0.26 + capBoost;
     const diff = (home.rating - away.rating) / 14;
@@ -649,7 +647,6 @@
 
     updateDynamicRatings(home, away, hg, ag, match.neutralVenue);
 
-    // Guardar en archivo histórico global
     state.allMatches.push({
       id: match.id,
       season: state.seasonNumber,
@@ -936,7 +933,6 @@
       });
     }
 
-    // Copa
     let copaChampId = null;
     const copaRounds = state.season.copaRounds || [];
     const copaFinal = copaRounds.length ? copaRounds[copaRounds.length - 1].matches[0] : null;
@@ -957,7 +953,6 @@
       });
     }
 
-    // Historial por club, racha de ampliación de estadio y evolución de valoración
     standings.forEach((row, idx) => {
       const pos = idx + 1;
       const club = getClubById(state, row.clubId);
@@ -976,7 +971,6 @@
         copaStage: getClubCopaStage(state, club.id),
       });
 
-      // Racha Top-4 para ampliación de estadio (5 temporadas seguidas)
       if (pos <= 4) {
         club.expansionStreak = (club.expansionStreak || 0) + 1;
         if (club.expansionStreak >= 5) {
@@ -987,13 +981,11 @@
         club.expansionStreak = 0;
       }
 
-      // Evolución ligera entre temporadas
       const randomShift = (Math.random() - 0.48) * 2.4;
       const posBonus = pos === 1 ? 0.9 : pos <= 4 ? 0.4 : pos >= standings.length - 1 ? -0.7 : 0;
       club.rating = clamp(Number((club.rating + posBonus + randomShift).toFixed(2)), 42, 97);
     });
 
-    // Ascensos / Descensos automáticos si hay clubes en el Banco y >= 8 clubes en Liga
     const bankClubs = state.clubs.filter((c) => !c.inLeague).sort((a, b) => b.rating - a.rating);
     if (standings.length >= 8 && bankClubs.length > 0) {
       const swapCount = Math.min(2, bankClubs.length);
