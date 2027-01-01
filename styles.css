@@ -79,10 +79,9 @@ html, body {
   opacity: 0.14;
 }
 
-/* Shell */
+/* Shell (sin z-index para no atrapar el header/popover debajo de .nav-backdrop) */
 .app-shell {
   position: relative;
-  z-index: 1;
   max-width: 540px;
   margin: 0 auto;
   min-height: 100vh;
@@ -207,15 +206,17 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: 35;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.32);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   opacity: 1;
-  transition: opacity 0.25s ease;
+  visibility: visible;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 .nav-backdrop.hidden {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   display: block;
 }
@@ -228,14 +229,18 @@ html, body {
   z-index: 70;
   transform-origin: top right;
   opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
   transform: scale(1) translateY(0);
   transition:
     transform 0.36s var(--spring),
-    opacity 0.22s ease;
+    opacity 0.22s ease,
+    visibility 0.22s ease;
 }
 
 .nav-popover.hidden {
   display: block;
+  visibility: hidden;
   pointer-events: none;
   opacity: 0;
   transform: scale(0.76) translateY(-10px);
@@ -246,7 +251,7 @@ html, body {
   padding: 7px;
   border-radius: 24px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: linear-gradient(155deg, rgba(36, 36, 46, 0.82) 0%, rgba(18, 18, 24, 0.88) 100%);
+  background: linear-gradient(155deg, rgba(36, 36, 46, 0.90) 0%, rgba(18, 18, 24, 0.94) 100%);
   backdrop-filter: blur(34px) saturate(220%);
   -webkit-backdrop-filter: blur(34px) saturate(220%);
   box-shadow:
@@ -399,6 +404,8 @@ html, body {
 
 /* Main Content & iOS Slide/Spring Transition */
 .main-content {
+  position: relative;
+  z-index: 1;
   padding: 6px 16px 24px;
 }
 
@@ -546,7 +553,6 @@ html, body {
   isolation: isolate;
 }
 
-/* Physical Glass Specular Diagonal Sheen & Caustic Edge */
 .club-badge::before {
   content: "";
   position: absolute;
@@ -583,7 +589,6 @@ html, body {
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
 }
 
-/* Subtle glass refraction overlay on top of the crest artwork */
 .club-badge.has-crest {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(14, 14, 20, 0.38)) !important;
 }
@@ -650,7 +655,6 @@ html, body {
   filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.55));
 }
 
-/* Multi-layer glass thickness & refraction sheen over the crest */
 .lightbox-glass-slab::before {
   content: "";
   position: absolute;
@@ -1031,7 +1035,7 @@ html, body {
   background: rgba(255, 255, 255, 0.14);
 }
 
-/* Palmarés Table (Champions Prominent, Runners-up Subtle) */
+/* Palmarés Table */
 .palmares-row {
   display: flex;
   align-items: center;
@@ -1404,7 +1408,6 @@ html, body {
   object-fit: contain;
 }
 
-/* Stadium Expansion 5-Season Dots */
 .streak-dots {
   display: inline-flex;
   gap: 6px;
@@ -1739,17 +1742,6 @@ html, body {
   background: transparent;
   padding: 0;
   cursor: pointer;
-}
-
-.locked-rating-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 11px 13px;
-  border-radius: 14px;
-  border: 1px dashed rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 13px;
 }
 
 /* Fullscreen Physical Glass Lightbox */
