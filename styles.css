@@ -1,22 +1,25 @@
+/* ==========================================================================
+   PitchSim · iOS Liquid Glass (Apple Sports Inspired)
+   ========================================================================== */
+
 :root {
-  --bg: #000000;
-  --surface: rgba(28, 28, 30, 0.72);
-  --surface-strong: rgba(36, 36, 40, 0.85);
-  --glass-bg: rgba(32, 32, 36, 0.56);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-highlight: rgba(255, 255, 255, 0.24);
-  --text: #ffffff;
-  --text-dim: rgba(235, 235, 245, 0.62);
-  --text-muted: rgba(235, 235, 245, 0.38);
+  --bg: #08080c;
+  --surface: rgba(28, 28, 34, 0.56);
+  --surface-strong: rgba(32, 32, 40, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-rim: rgba(255, 255, 255, 0.34);
+  --glass-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  --text: #f5f5f7;
+  --text-soft: rgba(245, 245, 247, 0.78);
+  --text-dim: rgba(235, 235, 245, 0.52);
   --accent: #0a84ff;
-  --gold: #ffd60a;
   --green: #30d158;
   --red: #ff453a;
-  --radius-lg: 22px;
-  --radius-md: 16px;
-  --radius-pill: 999px;
-  --safe-top: env(safe-area-inset-top, 12px);
-  --safe-bottom: env(safe-area-inset-bottom, 16px);
+  --gray-draw: #787882;
+  --gold: #ffd60a;
+  --purple: #bf5af2;
+  --spring: cubic-bezier(0.32, 1.18, 0.52, 1);
+  --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -27,798 +30,431 @@
 html, body {
   margin: 0;
   padding: 0;
+  min-height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
-  min-height: 100dvh;
+  overflow-x: hidden;
 }
 
+/* Ambient Subtle Depth */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(95px);
+  opacity: 0.22;
+}
+
+.orb-1 {
+  width: 300px;
+  height: 300px;
+  top: -80px;
+  right: -70px;
+  background: #1a6dff;
+}
+
+.orb-2 {
+  width: 260px;
+  height: 260px;
+  bottom: 12%;
+  left: -90px;
+  background: #1e8f5a;
+}
+
+.orb-3 {
+  width: 220px;
+  height: 220px;
+  top: 42%;
+  right: -80px;
+  background: #7c3aed;
+  opacity: 0.14;
+}
+
+/* Shell */
 .app-shell {
-  max-width: 460px;
-  margin: 0 auto;
-  min-height: 100dvh;
   position: relative;
-  padding-bottom: calc(96px + var(--safe-bottom));
+  z-index: 1;
+  max-width: 540px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding-top: calc(env(safe-area-inset-top, 12px) + 10px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 28px);
 }
 
-/* Liquid Glass */
-.glass-surface {
-  background: linear-gradient(160deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.03) 45%, rgba(28,28,32,0.72) 100%);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    0 12px 32px rgba(0, 0, 0, 0.55);
-}
+/* ==========================================================================
+   Header & Top-Right Floating Liquid Glass Menu (Apple Sports NFL Style)
+   ========================================================================== */
 
-.glass-pill {
-  background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05));
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 6px 18px rgba(0,0,0,0.4);
-  color: var(--text);
-  border-radius: var(--radius-pill);
-  padding: 8px 14px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: transform 0.14s ease, background 0.14s ease;
-}
-.glass-pill:active { transform: scale(0.95); }
-
-.glass-pill.primary {
-  background: linear-gradient(180deg, rgba(10,132,255,0.9), rgba(10,108,230,0.85));
-  border-color: rgba(130, 195, 255, 0.45);
-}
-
-.glass-pill.danger {
-  background: rgba(255, 69, 58, 0.2);
-  border-color: rgba(255, 69, 58, 0.45);
-  color: #ff6961;
-}
-
-.glass-pill.sm {
-  padding: 5px 10px;
-  font-size: 12px;
-}
-
-/* Barra superior */
-.top-bar {
+.top-header {
   position: sticky;
   top: 0;
-  z-index: 30;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: calc(10px + var(--safe-top)) 16px 12px;
-  background: linear-gradient(180deg, rgba(0,0,0,0.88) 65%, rgba(0,0,0,0) 100%);
+  z-index: 40;
+  padding: 6px 16px 12px;
+  background: linear-gradient(180deg, rgba(8, 8, 12, 0.92) 0%, rgba(8, 8, 12, 0.72) 72%, rgba(8, 8, 12, 0) 100%);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
-.top-bar-left { justify-self: start; display: flex; gap: 6px; }
-.top-bar-right { justify-self: end; display: flex; gap: 6px; }
-.top-bar-center { text-align: center; }
-.top-bar-center h1 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.subtitle {
-  display: block;
-  font-size: 12px;
-  color: var(--text-dim);
-  margin-top: 2px;
-}
 
-.main-content {
-  padding: 8px 14px 24px;
-}
-
-/* Barra inferior flotante Liquid Glass */
-.glass-dock {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(12px + var(--safe-bottom));
-  width: min(calc(100% - 24px), 432px);
-  z-index: 40;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 6px;
-  border-radius: 30px;
-  background: linear-gradient(180deg, rgba(48,48,54,0.68), rgba(24,24,28,0.78));
-  backdrop-filter: blur(32px) saturate(200%);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
-  border: 1px solid rgba(255,255,255,0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.28),
-    0 18px 40px rgba(0,0,0,0.7);
-}
-
-.tab-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-dim);
+.top-bar-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.top-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.nav-pill-anchor {
+  position: relative;
+  z-index: 60;
+}
+
+/* Floating Liquid Glass Pill Button */
+.liquid-nav-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.14) 100%);
+  backdrop-filter: blur(26px) saturate(210%);
+  -webkit-backdrop-filter: blur(26px) saturate(210%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35),
+    0 8px 24px rgba(0, 0, 0, 0.42);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 0.22s var(--spring), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.liquid-nav-pill:active {
+  transform: scale(0.94);
+}
+
+.liquid-nav-pill[aria-expanded="true"] {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.58),
+    0 12px 30px rgba(0, 0, 0, 0.52);
+}
+
+.nav-pill-icon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 8px 4px;
-  border-radius: 24px;
-  cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
-}
-.tab-btn.active {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);
-}
-.tab-icon svg {
   width: 20px;
   height: 20px;
-  display: block;
-}
-.tab-label {
-  font-size: 10px;
-  font-weight: 600;
-}
-
-/* Bandera diagonal 2 colores y escudo */
-.club-badge {
-  position: relative;
-  border-radius: 22%;
+  border-radius: 6px;
   overflow: hidden;
-  flex-shrink: 0;
-  box-shadow: inset 0 1px 1px rgba(255,255,255,0.35), 0 4px 12px rgba(0,0,0,0.45);
-  border: 1px solid rgba(255,255,255,0.18);
+  font-size: 13px;
 }
-.club-badge.xs { width: 26px; height: 26px; }
-.club-badge.sm { width: 32px; height: 32px; }
-.club-badge.md { width: 42px; height: 42px; }
-.club-badge.lg { width: 96px; height: 96px; border-radius: 24px; }
-.club-badge.xl {
-  width: min(76vw, 310px);
-  height: min(76vw, 310px);
-  border-radius: 44px;
-  box-shadow: inset 0 2px 2px rgba(255,255,255,0.4), 0 24px 64px rgba(0,0,0,0.8);
-}
-.club-badge.tappable {
-  cursor: zoom-in;
-  transition: transform 0.16s ease;
-}
-.club-badge.tappable:active { transform: scale(0.95); }
 
-.club-badge img {
+.nav-pill-icon img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: rgba(15,15,18,0.85);
-  display: block;
-  padding: 4px;
-}
-.club-badge.xl img { padding: 14px; }
-
-/* Estrellas proporcionales exactas (sin redondeo) */
-.stars-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.star-slot {
-  position: relative;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-.star-slot svg {
-  width: 18px;
-  height: 18px;
-  display: block;
-}
-.star-bg { color: rgba(255, 255, 255, 0.18); }
-.star-fill-wrap {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  overflow: hidden;
-  color: var(--gold);
 }
 
-/* Banner de acciones de jornada */
-.action-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-}
-.action-meta {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-.action-meta strong {
-  color: var(--text);
-  display: block;
-  font-size: 15px;
-}
-
-/* Tarjeta de partido estilo Apple Sports */
-.match-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.match-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 14px 12px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-border);
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.18s ease;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 8px 24px rgba(0,0,0,0.45);
-}
-.match-card:active { transform: scale(0.985); }
-
-.match-card.rivalry-card {
-  border-color: rgba(255, 214, 10, 0.55);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 232, 130, 0.35),
-    0 0 24px rgba(255, 214, 10, 0.14),
-    0 8px 24px rgba(0,0,0,0.5);
-}
-
-.rivalry-banner {
-  align-self: center;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gold);
-  background: rgba(255, 214, 10, 0.16);
-  border: 1px solid rgba(255, 214, 10, 0.36);
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-
-.match-grid {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-}
-
-.match-side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-  min-width: 0;
-}
-.match-abbr {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-.match-name {
-  font-size: 11px;
-  color: var(--text-dim);
+.nav-pill-label {
+  max-width: 132px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
-.match-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 84px;
-}
-.match-score {
-  font-size: 28px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.match-status {
-  margin-top: 6px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.08);
-  border: none;
-}
-.match-status.sim-cta {
-  color: #ffffff;
-  background: rgba(10, 132, 255, 0.34);
-  border: 1px solid rgba(10, 132, 255, 0.55);
-  cursor: pointer;
-}
-.match-status.replay-tag {
-  color: var(--gold);
-  background: rgba(255, 214, 10, 0.18);
-  border: 1px solid rgba(255, 214, 10, 0.42);
-  cursor: pointer;
+.nav-pill-chevron {
+  width: 15px;
+  height: 15px;
+  opacity: 0.8;
+  transition: transform 0.34s var(--spring);
 }
 
-.match-h2h-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 11px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-}
-.match-h2h-cta {
-  color: rgba(255,255,255,0.82);
-  font-weight: 600;
+.liquid-nav-pill[aria-expanded="true"] .nav-pill-chevron {
+  transform: rotate(180deg);
 }
 
-/* Vista previa H2H (modal) */
-.h2h-hero {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-  padding: 14px 10px;
-  border-radius: 20px;
-  margin-bottom: 14px;
-  border: 1px solid var(--glass-border);
-}
-.h2h-hero-score {
-  font-size: 32px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.h2h-bar-wrap {
-  display: flex;
-  height: 10px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: rgba(255,255,255,0.1);
-  margin: 10px 0 12px;
-}
-.h2h-seg { height: 100%; transition: width 0.25s ease; }
-.h2h-tri {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  text-align: center;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.h2h-tri strong { display: block; font-size: 20px; }
-.h2h-tri span { font-size: 11px; color: var(--text-dim); }
-.h2h-goals-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 10px;
-}
-.h2h-recent-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(255,255,255,0.05);
-  margin-top: 6px;
-  font-variant-numeric: tabular-nums;
+/* Liquid Glass Popover Menu */
+.nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 1;
+  transition: opacity 0.25s ease;
 }
 
-/* Tabla de posiciones */
-.table-card {
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+.nav-backdrop.hidden {
+  opacity: 0;
+  pointer-events: none;
+  display: block;
 }
-.standings-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.standings-table th {
-  text-align: center;
-  padding: 10px 4px;
-  font-size: 11px;
-  color: var(--text-dim);
-  font-weight: 600;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
-}
-.standings-table th.col-club,
-.standings-table td.col-club {
-  text-align: left;
-  padding-left: 8px;
-}
-.standings-table td {
-  padding: 10px 4px;
-  text-align: center;
-  border-bottom: 1px solid rgba(255,255,255,0.06);
-}
-.standings-table tr {
-  cursor: pointer;
-}
-.standings-table tr:last-child td { border-bottom: none; }
-.standings-table tr.zone-top td:first-child { box-shadow: inset 3px 0 0 var(--green); }
-.standings-table tr.zone-bottom td:first-child { box-shadow: inset 3px 0 0 var(--red); }
 
-.table-club-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.nav-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 244px;
+  z-index: 70;
+  transform-origin: top right;
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition:
+    transform 0.36s var(--spring),
+    opacity 0.22s ease;
 }
-.pts-cell { font-weight: 800; color: #fff; }
 
-/* Perfil de Club */
-.profile-hero {
+.nav-popover.hidden {
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.76) translateY(-10px);
+}
+
+.nav-popover-glass {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px 16px 18px;
-  border-radius: 26px;
-  margin-bottom: 14px;
+  padding: 7px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(155deg, rgba(36, 36, 46, 0.82) 0%, rgba(18, 18, 24, 0.88) 100%);
+  backdrop-filter: blur(34px) saturate(220%);
+  -webkit-backdrop-filter: blur(34px) saturate(220%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.5),
+    0 24px 60px rgba(0, 0, 0, 0.65);
   overflow: hidden;
-  text-align: center;
-}
-.profile-hero h2 {
-  margin: 14px 0 6px;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.profile-badge-hint {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--text-dim);
-}
-.profile-meta-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.1);
-  border: 1px solid rgba(255,255,255,0.14);
-  font-size: 13px;
-  color: var(--text-dim);
 }
 
-.rating-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 18px;
-  border-radius: var(--radius-lg);
-  margin-bottom: 16px;
+/* Sliding Liquid Glass Capsule Indicator */
+.nav-glass-indicator {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 7px;
+  height: 44px;
+  border-radius: 17px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.11) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.48),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  transition: transform 0.34s var(--spring), height 0.25s var(--ease-ios), opacity 0.2s ease;
+  z-index: 0;
 }
-.rating-big {
-  font-size: 32px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.rating-denom {
-  font-size: 15px;
-  color: var(--text-dim);
-  font-weight: 600;
-}
-.rating-stars-col {
+
+.nav-popover-list {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-}
-.rating-stars-text {
-  font-size: 13px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
+  gap: 2px;
 }
 
-.section-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 16px 4px 8px;
-}
-.section-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  margin: 14px 4px 8px;
-}
-.section-header-row .section-label { margin: 0; }
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.stat-card {
-  padding: 14px;
-  border-radius: var(--radius-md);
-}
-.stat-card-title {
-  font-size: 12px;
-  color: var(--text-dim);
-}
-.stat-card-value {
-  margin-top: 6px;
-  font-size: 26px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.stat-wide {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-}
-
-/* Rivalidades e historial de identidad en perfil */
-.rivalry-item {
+.nav-menu-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 17px;
+  background: transparent;
+  color: var(--text-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.18s ease, transform 0.18s var(--spring);
 }
-.rivalry-item-left {
+
+.nav-menu-item:active {
+  transform: scale(0.97);
+}
+
+.nav-menu-item.active {
+  color: #ffffff;
+}
+
+.nav-menu-item-left {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
-.identity-entry {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  margin-bottom: 8px;
+
+.nav-menu-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  overflow: hidden;
 }
-.identity-compare {
+
+.nav-menu-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 2px;
+}
+
+.nav-menu-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-menu-check {
+  font-size: 13px;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.nav-menu-item.active .nav-menu-check {
+  opacity: 1;
+}
+
+.nav-menu-divider {
+  height: 1px;
+  margin: 4px 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Header Brand Title */
+.header-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-top: 8px;
 }
-.identity-arrow {
-  color: var(--text-dim);
-  font-weight: 700;
+
+.header-brand-emblem {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
 }
-.identity-side {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
+
+.header-title-text {
   min-width: 0;
-  font-size: 12px;
 }
-.identity-side span {
+
+.header-title-text h1 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* Lista de clubes / banco */
-.club-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  margin-bottom: 8px;
-  cursor: pointer;
-}
-.club-row-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.club-row-info strong {
-  display: block;
-  font-size: 15px;
-}
-.club-row-info span {
-  font-size: 12px;
-  color: var(--text-dim);
-}
-.club-row-right {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.club-row-rating {
-  font-weight: 800;
-  font-size: 16px;
-}
-.badge-tag {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  margin-left: 6px;
-  background: rgba(48, 209, 88, 0.2);
-  color: var(--green);
-}
-.badge-tag.bank {
-  background: rgba(255,255,255,0.1);
-  color: var(--text-dim);
-}
-.badge-tag.gold {
-  background: rgba(255, 214, 10, 0.2);
-  color: var(--gold);
-}
-
-/* Modal */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.68);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: 100;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 12px;
-}
-.modal-overlay.hidden { display: none; }
-.modal-sheet {
-  width: 100%;
-  max-width: 440px;
-  max-height: 88dvh;
-  overflow-y: auto;
-  border-radius: 28px;
-  padding: 20px 18px calc(18px + var(--safe-bottom));
-}
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.modal-header h3 { margin: 0; font-size: 18px; }
-
-/* Lightbox pantalla completa para escudos */
-.lightbox-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: rgba(0, 0, 0, 0.86);
-  backdrop-filter: blur(30px) saturate(160%);
-  -webkit-backdrop-filter: blur(30px) saturate(160%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 24px;
-  text-align: center;
-}
-.lightbox-overlay.hidden { display: none; }
-.lightbox-title {
-  font-size: 22px;
-  font-weight: 800;
-  margin: 0;
-}
-.lightbox-sub {
+.header-title-text p {
+  margin: 3px 0 0;
   font-size: 13px;
   color: var(--text-dim);
-  margin: -10px 0 4px;
-}
-
-.form-group { margin-bottom: 12px; }
-.form-group label {
-  display: block;
-  font-size: 12px;
-  color: var(--text-dim);
-  margin-bottom: 5px;
-  font-weight: 600;
-}
-.form-input {
-  width: 100%;
-  padding: 11px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255,255,255,0.16);
-  background: rgba(255,255,255,0.07);
-  color: #fff;
-  font-size: 15px;
-  outline: none;
-}
-.form-input option {
-  background: #1c1c1e;
-  color: #ffffff;
-}
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.color-picker-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(255,255,255,0.07);
-  border: 1px solid rgba(255,255,255,0.16);
-}
-.color-picker-wrap input[type="color"] {
-  border: none;
-  background: none;
-  width: 34px;
-  height: 28px;
-  cursor: pointer;
-}
-
-.history-card {
-  padding: 14px;
-  border-radius: var(--radius-md);
-  margin-bottom: 10px;
-}
-.history-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-  margin-top: 6px;
-}
-.pill-nav-row {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
-  scrollbar-width: none;
-}
-.pill-nav-row::-webkit-scrollbar { display: none; }
-.pill-nav-btn {
   white-space: nowrap;
-  padding: 7px 12px;
-  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Main Content & iOS Slide/Spring Transition */
+.main-content {
+  padding: 6px 16px 24px;
+}
+
+@keyframes iosSlideInRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes iosSlideInLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.view-slide-right {
+  animation: iosSlideInRight 0.38s var(--spring) both;
+}
+
+.view-slide-left {
+  animation: iosSlideInLeft 0.38s var(--spring) both;
+}
+
+/* ==========================================================================
+   Liquid Glass Surfaces & Pills
+   ========================================================================== */
+
+.glass-surface {
+  background: linear-gradient(155deg, rgba(40, 40, 50, 0.56) 0%, rgba(22, 22, 28, 0.68) 100%);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.18),
+    var(--glass-shadow);
+}
+
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
   border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.06);
-  color: var(--text-dim);
-  cursor: pointer;
-}
-.pill-nav-btn.active {
-  background: #ffffff;
-  color: #000000;
-  font-weight: 700;
-}
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset
