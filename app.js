@@ -1,69 +1,54 @@
 /* ==========================================================================
-   PitchSim · app.js (UI Controller · iOS Liquid Glass)
+   PitchSim · app.js (UI, Navigation, Modals, Seasons 1867-68 & PNG Exports)
    ========================================================================== */
 
-(function () {
+(() => {
   "use strict";
 
-  const UI = {
-    view: "liga", // liga | copa | supercopa | clubs | club-profile | ajustes
-    prevView: "liga",
-    ligaTab: "jornadas", // jornadas | tabla | historica | palmares
-    copaTab: "rondas", // rondas | palmares
-    supercopaTab: "final", // final | palmares
-    selectedJornada: 0,
-    selectedCopaRound: 0,
+  let state = PitchSim.loadState();
+
+  const ui = {
+    view: "league", // 'league' | 'cup' | 'supercup' | 'clubs' | 'settings'
+    subTab: {
+      league: "matches", // 'matches' | 'table' | 'palmares'
+      cup: "bracket",    // 'bracket' | 'palmares'
+      supercup: "final", // 'final' | 'palmares'
+    },
+    selectedRound: 1,
+    selectedTableRound: null, // null = última jornada jugada
     selectedClubId: null,
     navOpen: false,
-    slideDir: "right",
+    lastNavDir: "right",
   };
-
-  let state = null;
-  let els = {};
 
   /* ------------------------------------------------------------------------
      Minimalist SVG Icon Set (Zero Emojis)
      ------------------------------------------------------------------------ */
 
   const ICONS = {
-    liga: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="12 7.5 16 10.4 14.5 15 9.5 15 8 10.4 12 7.5"/><path d="M12 3v4.5M20.5 9.2L16 10.4M17.4 19.2L14.5 15M6.6 19.2L9.5 15M3.5 9.2L8 10.4"/></svg>`,
-    copa: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v.5A4 4 0 0 0 7 12"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5v.5a4 4 0 0 1-4 4"/></svg>`,
-    supercopa: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2.8 14.7 8.4 20.9 9.3 16.4 13.7 17.5 19.8 12 16.9 6.5 19.8 7.6 13.7 3.1 9.3 9.3 8.4 12 2.8"/></svg>`,
-    trophy: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v.5A4 4 0 0 0 7 12"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5v.5a4 4 0 0 1-4 4"/></svg>`,
-    clubs: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6l7-3z"/></svg>`,
-    settings: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-    stadium: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="9" ry="3.5"/><path d="M3 8v8c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V8"/><path d="M7.5 11.2v7.6M16.5 11.2v7.6"/></svg>`,
-    rivalry: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.2 3 5.5 5.4 5.5 10a5.5 5.5 0 1 1-11 0c0-2.5 1.2-4.6 2.5-6.2.2 1.8 1.3 2.7 2.4 2.7-.2-2.2.1-4.3.6-6.5z"/></svg>`,
-    play: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.2v13.6L18.6 12 7 5.2z"/></svg>`,
-    edit: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"/></svg>`,
-    download: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>`,
-    upload: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19h14"/></svg>`,
-    trash: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`,
-    plus: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
-    close: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
-    check: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
-    chevronLeft: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>`,
-    chevronRight: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`,
-    bolt: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 11.5 14 10.5 22 20 10 12.5 10 13 2"/></svg>`,
+    shield: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+    trophy: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>`,
+    star: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+    starFill: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+    users: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+    settings: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    chevronDown: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
+    chevronLeft: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+    chevronRight: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+    check: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+    plus: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+    edit: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+    trash: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
+    flame: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+    stadium: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="7" rx="9" ry="4"/><path d="M3 7v10c0 2.21 4.03 4 9 4s9-1.79 9-4V7"/><path d="M3 12c0 2.21 4.03 4 9 4s9-1.79 9-4"/></svg>`,
+    download: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+    upload: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+    image: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+    play: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+    x: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+    swords: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>`,
+    refresh: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
   };
-
-  const NAV_ITEMS = [
-    { id: "liga", label: "Liga", mediaKey: "ligaLogo", fallbackIcon: ICONS.liga },
-    { id: "copa", label: "Copa", mediaKey: "copaLogo", fallbackIcon: ICONS.copa },
-    { id: "supercopa", label: "Supercopa", mediaKey: "supercopaLogo", fallbackIcon: ICONS.supercopa },
-    { divider: true },
-    { id: "clubs", label: "Clubes", mediaKey: null, fallbackIcon: ICONS.clubs },
-    { id: "ajustes", label: "Ajustes", mediaKey: null, fallbackIcon: ICONS.settings },
-  ];
-
-  const MEDIA_SLOTS = [
-    { key: "ligaLogo", title: "Logo Liga", fallback: ICONS.liga },
-    { key: "ligaTrophy", title: "Trofeo Liga", fallback: ICONS.trophy },
-    { key: "copaLogo", title: "Logo Copa", fallback: ICONS.copa },
-    { key: "copaTrophy", title: "Trofeo Copa", fallback: ICONS.trophy },
-    { key: "supercopaLogo", title: "Logo Supercopa", fallback: ICONS.supercopa },
-    { key: "supercopaTrophy", title: "Trofeo Supercopa", fallback: ICONS.trophy },
-  ];
 
   /* ------------------------------------------------------------------------
      Helpers
@@ -79,37 +64,27 @@
   }
 
   function hexToRgba(hex, alpha) {
-    const clean = (hex || "#0a84ff").replace("#", "");
+    const clean = (hex || "#0a84ff").replace("#", "").trim();
     const full = clean.length === 3
       ? clean.split("").map((c) => c + c).join("")
       : clean.padEnd(6, "0").slice(0, 6);
-    const num = parseInt(full, 16);
-    const r = (num >> 16) & 255;
-    const g = (num >> 8) & 255;
-    const b = num & 255;
+    const r = parseInt(full.slice(0, 2), 16) || 10;
+    const g = parseInt(full.slice(2, 4), 16) || 132;
+    const b = parseInt(full.slice(4, 6), 16) || 255;
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
-  function formatNumber(n) {
-    return Number(n || 0).toLocaleString("es-MX");
-  }
-
-  function readImageAsDataURL(file, maxSize) {
+  function compressImageFile(file, maxSize = 360) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
-      reader.onload = () => {
+      reader.onload = (e) => {
         const img = new Image();
         img.onerror = () => reject(new Error("Formato de imagen inválido."));
         img.onload = () => {
-          const limit = maxSize || 384;
-          let w = img.width;
-          let h = img.height;
-          if (w > limit || h > limit) {
-            const ratio = Math.min(limit / w, limit / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
-          }
+          const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
           const canvas = document.createElement("canvas");
           canvas.width = w;
           canvas.height = h;
@@ -118,435 +93,544 @@
           ctx.drawImage(img, 0, 0, w, h);
           resolve(canvas.toDataURL("image/png"));
         };
-        img.src = reader.result;
+        img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     });
   }
 
-  function renderClubBadge(club, size, extraAttrs, extraClass) {
-    const sz = size || "md";
-    const cls = extraClass ? ` ${extraClass}` : "";
+  function getCompName(compType) {
+    if (compType === "cup") return state.settings.cupName;
+    if (compType === "supercup") return state.settings.supercupName;
+    return state.settings.leagueName;
+  }
+
+  function getCompLogo(compType) {
+    if (compType === "cup") return state.media.cupLogo;
+    if (compType === "supercup") return state.media.supercupLogo;
+    return state.media.leagueLogo;
+  }
+
+  function getCompTrophy(compType) {
+    if (compType === "cup") return state.media.cupTrophy;
+    if (compType === "supercup") return state.media.supercupTrophy;
+    return state.media.leagueTrophy;
+  }
+
+  function getCompFallbackIcon(compType) {
+    if (compType === "cup") return ICONS.trophy;
+    if (compType === "supercup") return ICONS.star;
+    return ICONS.shield;
+  }
+
+  function renderClubBadge(club, size = "md", opts = {}) {
     if (!club) {
-      return `
-        <div class="club-badge ${sz}${cls}" style="background:rgba(255,255,255,0.06)">
-          <span class="club-badge-mono">?</span>
-        </div>
-      `;
+      return `<div class="club-badge ${size}"><span class="club-badge-mono">?</span></div>`;
     }
-    const c1 = club.colorPrimary || "#0a84ff";
-    const c2 = club.colorSecondary || "#1c1c24";
-    const grad = `linear-gradient(135deg, ${c1}, ${c2})`;
-    const attrs = extraAttrs || "";
+    const c1 = club.color1 || "#0a84ff";
+    const c2 = club.color2 || "#1c1c28";
+    const bgStyle = `background: linear-gradient(135deg, ${esc(c1)} 0%, ${esc(c2)} 100%);`;
+    const tappable = opts.lightbox ? ` tappable" data-lightbox-club="${esc(club.id)}` : "";
+    const hasCrest = Boolean(club.crest);
+    const monoSize = size === "xs" ? "9px" : size === "sm" ? "11px" : size === "lg" ? "28px" : "14px";
 
-    if (club.crest) {
-      return `
-        <div class="club-badge ${sz} has-crest${cls}" style="--c1:${c1};--c2:${c2}" ${attrs}>
-          <span class="crest-tint-layer" style="background:${grad}" aria-hidden="true"></span>
-          <img src="${club.crest}" alt="${esc(club.name)}">
-        </div>
-      `;
-    }
-
-    const fontSize = sz === "xs" ? "9px" : sz === "sm" ? "11px" : sz === "lg" ? "28px" : "14px";
     return `
-      <div class="club-badge ${sz}${cls}" style="background:${grad};--c1:${c1};--c2:${c2}" ${attrs}>
-        <span class="club-badge-mono" style="font-size:${fontSize}">${esc(club.abbr || club.name.slice(0, 3).toUpperCase())}</span>
+      <div class="club-badge ${size}${hasCrest ? " has-crest" : ""}${tappable}">
+        <div class="crest-tint-layer" style="${bgStyle}"></div>
+        ${
+          hasCrest
+            ? `<img src="${club.crest}" alt="${esc(club.name)}" />`
+            : `<span class="club-badge-mono" style="font-size:${monoSize}">${esc((club.abbr || club.name.slice(0, 3)).toUpperCase())}</span>`
+        }
       </div>
     `;
   }
 
-  function renderMediaBadge(mediaKey, fallbackSvg, size, label) {
-    const src = state && state.media ? state.media[mediaKey] : null;
-    const sz = size || "md";
-    const clickAttrs = `data-lightbox-media="${esc(mediaKey)}" data-lightbox-title="${esc(label || "")}"`;
-    if (src) {
-      return `
-        <div class="club-badge ${sz} has-crest tappable" ${clickAttrs}>
-          <span class="crest-tint-layer" style="background:linear-gradient(135deg, rgba(10,132,255,0.35), rgba(94,92,230,0.28))" aria-hidden="true"></span>
-          <img src="${src}" alt="${esc(label || "")}">
-        </div>
-      `;
-    }
+  function renderCompBadge(compType, size = "md", tappable = true) {
+    const logo = getCompLogo(compType);
+    const c1 = compType === "cup" ? "#bf5af2" : compType === "supercup" ? "#ffd60a" : "#0a84ff";
+    const c2 = "#151822";
+    const bgStyle = `background: linear-gradient(135deg, ${c1} 0%, ${c2} 100%);`;
+    const tapAttr = tappable ? ` data-lightbox-comp="${compType}"` : "";
     return `
-      <div class="club-badge ${sz} tappable" style="background:rgba(255,255,255,0.07)" ${clickAttrs}>
-        <span class="badge-svg-wrap">${fallbackSvg}</span>
+      <div class="club-badge ${size}${logo ? " has-crest" : ""}${tappable ? " tappable" : ""}"${tapAttr}>
+        <div class="crest-tint-layer" style="${bgStyle}"></div>
+        ${
+          logo
+            ? `<img src="${logo}" alt="${esc(getCompName(compType))}" />`
+            : `<span class="badge-svg-wrap">${getCompFallbackIcon(compType)}</span>`
+        }
       </div>
     `;
   }
 
-  function renderTrophyVisual(mediaKey, className) {
-    const src = state && state.media ? state.media[mediaKey] : null;
-    if (src) {
-      return `<img class="${className}" src="${src}" alt="">`;
+  function renderTrophyIcon(compType, cls = "trophy-icon-sm") {
+    const img = getCompTrophy(compType);
+    if (img) {
+      return `<img class="${cls}" src="${img}" alt="Trofeo" />`;
     }
-    return `<span class="${className} trophy-svg-fallback">${ICONS.trophy}</span>`;
+    return `<span class="${cls} trophy-svg-fallback">${ICONS.trophy}</span>`;
   }
 
-  function renderStars(starsVal) {
-    const starPath = "M12 2.4l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.27l-5.84 3.09 1.11-6.5-4.72-4.6 6.53-.95L12 2.4z";
+  function renderStars(rating) {
+    const info = PitchSim.getRatingStars(rating);
     let html = `<div class="stars-row">`;
     for (let i = 1; i <= 5; i++) {
-      const fill = Math.max(0, Math.min(1, starsVal - (i - 1))) * 100;
+      const fill = Math.max(0, Math.min(1, info.stars - (i - 1))) * 100;
       html += `
         <span class="star-slot">
-          <svg class="star-bg" viewBox="0 0 24 24" fill="currentColor"><path d="${starPath}"/></svg>
-          <span class="star-fill-wrap" style="width:${fill.toFixed(1)}%">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="${starPath}"/></svg>
-          </span>
+          <span class="star-bg">${ICONS.starFill}</span>
+          <span class="star-fill-wrap" style="width:${fill.toFixed(0)}%">${ICONS.starFill}</span>
         </span>
       `;
     }
-    html += `</div>`;
+    html += `</div><span class="rating-stars-text">${info.label}</span>`;
     return html;
   }
 
-  function renderFormDots(formArr) {
-    const list = (formArr || []).slice(-5);
-    while (list.length < 5) list.unshift("empty");
-    return `<span class="form-dots">${list.map((r) => `<span class="form-dot ${r}"></span>`).join("")}</span>`;
-  }
-
-  function getNextUnplayedJornada() {
-    const rounds = state.season && state.season.ligaRounds ? state.season.ligaRounds : [];
-    for (let i = 0; i < rounds.length; i++) {
-      if (rounds[i].some((m) => !m.played)) return i;
+  function syncRoundDefaults() {
+    const total = PitchSim.getTotalLeagueRounds(state);
+    if (total === 0) {
+      ui.selectedRound = 1;
+      ui.selectedTableRound = null;
+      return;
     }
-    return Math.max(0, rounds.length - 1);
-  }
-
-  function getNextUnplayedCopaRound() {
-    const rounds = state.season && state.season.copaRounds ? state.season.copaRounds : [];
-    for (let i = 0; i < rounds.length; i++) {
-      if (rounds[i].matches.some((m) => !m.played)) return i;
+    if (ui.selectedRound < 1 || ui.selectedRound > total) {
+      ui.selectedRound = PitchSim.getCurrentLeagueRound(state);
     }
-    return Math.max(0, rounds.length - 1);
-  }
-
-  function getMediaSlotFallback(key) {
-    const found = MEDIA_SLOTS.find((s) => s.key === key);
-    return found ? found.fallback : ICONS.trophy;
+    const maxPlayed = PitchSim.getMaxPlayedLeagueRound(state);
+    if (ui.selectedTableRound === null || ui.selectedTableRound > total) {
+      ui.selectedTableRound = maxPlayed > 0 ? maxPlayed : 1;
+    }
   }
 
   /* ------------------------------------------------------------------------
-     Navigation & Header
+     Top Bar, Liquid Navigation Popover & Header
      ------------------------------------------------------------------------ */
 
-  function navigateTo(view, opts) {
-    const options = opts || {};
-    const order = ["liga", "copa", "supercopa", "clubs", "club-profile", "ajustes"];
-    const prevIdx = order.indexOf(UI.view);
-    const nextIdx = order.indexOf(view);
-    UI.slideDir = options.dir || (nextIdx >= prevIdx ? "right" : "left");
+  const NAV_ITEMS = [
+    { id: "league", label: () => state.settings.leagueName, logoKey: "leagueLogo", icon: ICONS.shield },
+    { id: "cup", label: () => state.settings.cupName, logoKey: "cupLogo", icon: ICONS.trophy },
+    { id: "supercup", label: () => state.settings.supercupName, logoKey: "supercupLogo", icon: ICONS.star },
+    { divider: true },
+    { id: "clubs", label: () => "Clubes", logoKey: null, icon: ICONS.users },
+    { id: "settings", label: () => "Ajustes", logoKey: null, icon: ICONS.settings },
+  ];
 
-    if (view !== "club-profile") {
-      UI.prevView = view;
-    } else if (UI.view !== "club-profile") {
-      UI.prevView = UI.view;
-    }
+  function renderTopBar() {
+    const leftEl = document.getElementById("topBarLeft");
+    const pillBtn = document.getElementById("navPillBtn");
+    const listEl = document.getElementById("navPopoverList");
 
-    UI.view = view;
-    if (options.clubId) UI.selectedClubId = options.clubId;
-    setNavOpen(false);
-    render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function setNavOpen(open) {
-    UI.navOpen = !!open;
-    if (!els.navBtn || !els.navPopover || !els.navBackdrop) return;
-    els.navBtn.setAttribute("aria-expanded", UI.navOpen ? "true" : "false");
-    els.navPopover.classList.toggle("hidden", !UI.navOpen);
-    els.navBackdrop.classList.toggle("hidden", !UI.navOpen);
-    if (UI.navOpen) {
-      requestAnimationFrame(updateNavIndicator);
-    }
-  }
-
-  function updateNavIndicator() {
-    if (!els.navList || !els.navIndicator) return;
-    const activeEl = els.navList.querySelector(".nav-menu-item.active");
-    if (!activeEl) {
-      els.navIndicator.style.opacity = "0";
-      return;
-    }
-    els.navIndicator.style.opacity = "1";
-    els.navIndicator.style.height = `${activeEl.offsetHeight}px`;
-    els.navIndicator.style.transform = `translateY(${activeEl.offsetTop}px)`;
-  }
-
-  function renderHeader() {
-    const activeNavId = UI.view === "club-profile" ? "clubs" : UI.view;
-    const currentNav = NAV_ITEMS.find((n) => n.id === activeNavId) || NAV_ITEMS[0];
-
-    if (UI.view === "club-profile") {
-      els.topBarLeft.innerHTML = `
-        <button class="glass-pill sm" data-action="go-back">${ICONS.chevronLeft} Volver</button>
+    if (ui.selectedClubId) {
+      leftEl.innerHTML = `
+        <button class="glass-pill sm" type="button" id="backFromProfileBtn">
+          ${ICONS.chevronLeft}
+          <span>Volver</span>
+        </button>
       `;
     } else {
-      els.topBarLeft.innerHTML = `
-        <span class="season-kicker">Temp. ${state.seasonNumber}</span>
-      `;
+      leftEl.innerHTML = `<span class="season-kicker">${esc(PitchSim.formatSeasonLabel(state.season))}</span>`;
     }
 
-    const pillMedia = currentNav.mediaKey && state.media[currentNav.mediaKey];
-    els.navPillIcon.innerHTML = pillMedia
-      ? `<img src="${pillMedia}" alt="${esc(currentNav.label)}">`
-      : currentNav.fallbackIcon;
-    els.navPillLabel.textContent = currentNav.label;
+    const activeNav = NAV_ITEMS.find((n) => n.id === ui.view) || NAV_ITEMS[0];
+    const activeLogo = activeNav.logoKey ? state.media[activeNav.logoKey] : "";
+    const iconHtml = activeLogo
+      ? `<img src="${activeLogo}" alt="" />`
+      : activeNav.icon;
 
-    els.navList.innerHTML = NAV_ITEMS.map((item) => {
+    pillBtn.setAttribute("aria-expanded", String(ui.navOpen));
+    pillBtn.innerHTML = `
+      <span class="nav-pill-icon">${iconHtml}</span>
+      <span>${esc(activeNav.label())}</span>
+      <span class="nav-pill-chevron">${ICONS.chevronDown}</span>
+    `;
+
+    listEl.innerHTML = NAV_ITEMS.map((item) => {
       if (item.divider) return `<div class="nav-menu-divider"></div>`;
-      const isActive = item.id === activeNavId;
-      const mediaSrc = item.mediaKey && state.media[item.mediaKey];
+      const isAct = item.id === ui.view && !ui.selectedClubId;
+      const logo = item.logoKey ? state.media[item.logoKey] : "";
       return `
-        <button class="nav-menu-item ${isActive ? "active" : ""}" data-nav="${item.id}">
+        <button class="nav-menu-item${isAct ? " active" : ""}" type="button" data-nav-view="${item.id}">
           <span class="nav-menu-item-left">
-            <span class="nav-menu-icon ${mediaSrc ? "has-img" : ""}">
-              ${mediaSrc ? `<img src="${mediaSrc}" alt="${esc(item.label)}">` : item.fallbackIcon}
+            <span class="nav-menu-icon${logo ? " has-img" : ""}">
+              ${logo ? `<img src="${logo}" alt="" />` : item.icon}
             </span>
-            <span class="nav-menu-name">${esc(item.label)}</span>
+            <span>${esc(item.label())}</span>
           </span>
           <span class="nav-menu-check">${ICONS.check}</span>
         </button>
       `;
     }).join("");
 
-    if (els.appHeader) {
-      els.appHeader.classList.toggle("hidden", UI.view === "club-profile");
+    positionNavIndicator();
+  }
+
+  function positionNavIndicator() {
+    const indicator = document.getElementById("navGlassIndicator");
+    const activeBtn = document.querySelector("#navPopoverList .nav-menu-item.active");
+    if (!indicator) return;
+    if (!activeBtn) {
+      indicator.style.opacity = "0";
+      return;
     }
+    indicator.style.opacity = "1";
+    indicator.style.height = `${activeBtn.offsetHeight}px`;
+    indicator.style.transform = `translateY(${activeBtn.offsetTop}px)`;
+  }
 
-    if (UI.view === "club-profile") return;
+  function toggleNav(force) {
+    ui.navOpen = typeof force === "boolean" ? force : !ui.navOpen;
+    document.getElementById("navPopover").classList.toggle("hidden", !ui.navOpen);
+    document.getElementById("navBackdrop").classList.toggle("hidden", !ui.navOpen);
+    document.getElementById("navPillBtn").setAttribute("aria-expanded", String(ui.navOpen));
+    if (ui.navOpen) requestAnimationFrame(positionNavIndicator);
+  }
 
-    let title = "PitchSim";
-    let subtitle = `Temporada ${state.seasonNumber}`;
-    let emblemHtml = "";
+  function renderAppHeader() {
+    const header = document.getElementById("appHeader");
+    if (ui.selectedClubId) {
+      header.classList.add("hidden");
+      return;
+    }
+    header.classList.remove("hidden");
 
-    if (UI.view === "liga") {
-      title = state.meta.ligaName || "Liga Nacional";
-      const activeCount = state.clubs.filter((c) => c.inLeague).length;
-      subtitle = `Temporada ${state.seasonNumber} · ${activeCount} clubes`;
-      emblemHtml = renderMediaBadge("ligaLogo", ICONS.liga, "md", title);
-    } else if (UI.view === "copa") {
-      title = state.meta.copaName || "Copa Nacional";
-      subtitle = `Eliminación directa · Temporada ${state.seasonNumber}`;
-      emblemHtml = renderMediaBadge("copaLogo", ICONS.copa, "md", title);
-    } else if (UI.view === "supercopa") {
-      title = state.meta.supercopaName || "Supercopa";
-      subtitle = `Campeón de Liga vs Campeón de Copa`;
-      emblemHtml = renderMediaBadge("supercopaLogo", ICONS.supercopa, "md", title);
-    } else if (UI.view === "clubs") {
-      title = "Clubes";
-      const inL = state.clubs.filter((c) => c.inLeague).length;
-      const inB = state.clubs.length - inL;
-      subtitle = `${inL} en Liga · ${inB} en Banco`;
-      emblemHtml = `
-        <div class="club-badge md" style="background:rgba(255,255,255,0.07)">
-          <span class="badge-svg-wrap">${ICONS.clubs}</span>
+    const seasonText = PitchSim.formatSeasonLabel(state.season);
+    const activeCount = PitchSim.getActiveClubs(state).length;
+    let badgeHtml = "";
+    let title = "";
+    let subtitle = "";
+
+    if (ui.view === "league") {
+      badgeHtml = renderCompBadge("league", "md", true);
+      title = state.settings.leagueName;
+      subtitle = `${seasonText} · ${activeCount} clubes activos`;
+    } else if (ui.view === "cup") {
+      badgeHtml = renderCompBadge("cup", "md", true);
+      title = state.settings.cupName;
+      subtitle = `${seasonText} · Eliminación directa`;
+    } else if (ui.view === "supercup") {
+      badgeHtml = renderCompBadge("supercup", "md", true);
+      title = state.settings.supercupName;
+      subtitle = `${seasonText} · Campeón de Liga vs Campeón de Copa`;
+    } else if (ui.view === "clubs") {
+      badgeHtml = `
+        <div class="club-badge md">
+          <div class="crest-tint-layer" style="background: linear-gradient(135deg, #30d158, #142018);"></div>
+          <span class="badge-svg-wrap">${ICONS.users}</span>
         </div>
       `;
-    } else if (UI.view === "ajustes") {
-      title = "Ajustes";
-      subtitle = "Identidad visual, respaldos y datos";
-      emblemHtml = `
-        <div class="club-badge md" style="background:rgba(255,255,255,0.07)">
+      title = "Clubes";
+      subtitle = `${activeCount} en liga · ${PitchSim.getBankClubs(state).length} en banco`;
+    } else {
+      badgeHtml = `
+        <div class="club-badge md">
+          <div class="crest-tint-layer" style="background: linear-gradient(135deg, #5e5ce6, #181826);"></div>
           <span class="badge-svg-wrap">${ICONS.settings}</span>
         </div>
       `;
+      title = "Ajustes";
+      subtitle = `Identidad visual, competiciones y respaldo`;
     }
 
-    els.headerEmblem.innerHTML = emblemHtml;
-    els.headerTitle.textContent = title;
-    els.headerSubtitle.textContent = subtitle;
+    header.innerHTML = `
+      ${badgeHtml}
+      <div class="header-titles">
+        <h1>${esc(title)}</h1>
+        <p>${esc(subtitle)}</p>
+      </div>
+    `;
   }
 
   /* ------------------------------------------------------------------------
-     Match Card Component
+     Shared Match Card Renderer (League, Cup & Supercup)
      ------------------------------------------------------------------------ */
 
-  function renderMatchCard(match, competition) {
-    const home = PitchEngine.getClubById(state, match.homeId);
-    const away = PitchEngine.getClubById(state, match.awayId);
-    const rivalry = home && away ? PitchEngine.getRivalry(state, home.id, away.id) : null;
-    const h2h = home && away ? PitchEngine.getH2H(state, home.id, away.id) : null;
+  function renderMatchCard(match, compType, opts = {}) {
+    const home = PitchSim.getClub(state, match.homeId);
+    const away = PitchSim.getClub(state, match.awayId);
+    if (!home || !away) return "";
 
-    const cHome = hexToRgba(home ? home.colorPrimary : "#0a84ff", 0.16);
-    const cAway = hexToRgba(away ? away.colorPrimary : "#ff453a", 0.16);
-    const bgStyle = `background: linear-gradient(95deg, ${cHome} 0%, rgba(16,17,22,0.88) 50%, ${cAway} 100%)`;
+    const rivalry = PitchSim.getRivalry(state, home.id, away.id);
+    const h2h = PitchSim.computeH2H(state, home.id, away.id);
 
-    let statusHtml = "";
+    const cardBg = `background: linear-gradient(110deg, ${hexToRgba(home.color1, 0.22)} 0%, rgba(20, 20, 25, 0.9) 42%, rgba(20, 20, 25, 0.9) 58%, ${hexToRgba(away.color1, 0.22)} 100%);`;
+    const stadiumText = opts.neutralVenue
+      ? "Sede Neutral"
+      : `${home.stadium || "Estadio Municipal"}${home.city ? ` · ${home.city}` : ""}`;
+
+    const roundLabel = opts.roundLabel || (compType === "league" ? `Jornada ${match.round}` : match.roundName || getCompName(compType));
+
+    let scoreText = "vs";
+    let statusHtml = `<button class="match-status sim-cta" type="button" data-sim-match="${esc(match.id)}" data-sim-comp="${compType}">${ICONS.play} Simular</button>`;
+
     if (match.played) {
-      let tag = "Final";
-      if (match.penalties) tag = `Pen. ${match.penalties.home}-${match.penalties.away}`;
-      else if (match.extraTime) tag = "Prórroga";
-      statusHtml = `<span class="match-status">${esc(tag)}</span>`;
-    } else if (home && away) {
-      statusHtml = `<button class="match-status sim-cta" data-action="sim-match" data-comp="${competition}" data-match-id="${esc(match.id)}">Simular</button>`;
-    } else {
-      statusHtml = `<span class="match-status">Por definir</span>`;
+      scoreText = `${match.homeGoals} - ${match.awayGoals}`;
+      const penNote =
+        match.penHome != null && match.penAway != null
+          ? `Pen. ${match.penHome}-${match.penAway}`
+          : "Final";
+      statusHtml = `<span class="match-status">${penNote}</span>`;
     }
 
-    const scoreText = match.played
-      ? `${match.homeGoals} - ${match.awayGoals}`
-      : "vs";
-
-    const homeVenue = home
-      ? `${home.stadium || "Estadio Local"}${home.city ? ` · ${home.city}` : ""}`
-      : "Estadio Local";
-    const stadiumText = match.neutralVenue ? "Estadio Neutral" : homeVenue;
-
-    const h2hSummary = h2h && h2h.total > 0
-      ? `H2H: ${home.abbr} ${h2h.winsA} · ${h2h.draws}E · ${h2h.winsB} ${away.abbr}`
-      : "Primer enfrentamiento histórico";
+    const h2hSummary =
+      h2h.total > 0
+        ? `H2H: ${home.abbr} ${h2h.winsA} · ${h2h.draws}E · ${away.abbr} ${h2h.winsB}`
+        : "Primer enfrentamiento histórico";
 
     return `
-      <div class="match-card ${rivalry ? "rivalry-card" : ""}" style="${bgStyle}" data-action="open-h2h" data-comp="${competition}" data-match-id="${esc(match.id)}">
-        ${rivalry ? `<div class="rivalry-banner">${ICONS.rivalry}<span>${esc(rivalry.name)}</span></div>` : ""}
+      <article class="match-card${rivalry ? " rivalry-card" : ""}" style="${cardBg}" data-open-h2h="${esc(match.id)}" data-h2h-comp="${compType}">
+        ${
+          rivalry
+            ? `<div class="rivalry-banner">${ICONS.flame}<span>${esc(rivalry.name || "Clásico")}</span></div>`
+            : ""
+        }
         <div class="match-meta-top">
           <span class="match-stadium-chip">${ICONS.stadium}<span>${esc(stadiumText)}</span></span>
-          <span>${esc(match.label || "")}</span>
+          <span>${esc(roundLabel)}</span>
         </div>
+
         <div class="match-grid">
           <div class="match-side">
-            ${renderClubBadge(home, "md")}
-            <div class="match-abbr">${esc(home ? home.abbr : "TBD")}</div>
-            <div class="match-name">${esc(home ? home.name : "Por definir")}</div>
+            ${renderClubBadge(home, "md", { lightbox: true })}
+            <div class="match-abbr">${esc(home.abbr)}</div>
+            <div class="match-name">${esc(home.name)}</div>
           </div>
+
           <div class="match-center">
             <div class="match-score">${scoreText}</div>
             ${statusHtml}
           </div>
+
           <div class="match-side">
-            ${renderClubBadge(away, "md")}
-            <div class="match-abbr">${esc(away ? away.abbr : "TBD")}</div>
-            <div class="match-name">${esc(away ? away.name : "Por definir")}</div>
+            ${renderClubBadge(away, "md", { lightbox: true })}
+            <div class="match-abbr">${esc(away.abbr)}</div>
+            <div class="match-name">${esc(away.name)}</div>
           </div>
         </div>
-        ${home && away ? `
-          <div class="match-h2h-strip">
-            <span>${esc(h2hSummary)}</span>
-            <span class="match-h2h-cta">Ver previa ${ICONS.chevronRight}</span>
+
+        <div class="match-h2h-strip">
+          <span>${esc(h2hSummary)}</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${
+              match.played
+                ? `<button class="glass-pill sm" type="button" data-dl-match="${esc(match.id)}" data-dl-comp="${compType}" title="Descargar imagen 1080×1080">${ICONS.download}<span>PNG</span></button>`
+                : ""
+            }
+            <span class="match-h2h-cta"><span>H2H</span>${ICONS.chevronRight}</span>
           </div>
-        ` : ""}
-      </div>
+        </div>
+      </article>
     `;
   }
 
   /* ------------------------------------------------------------------------
-     View: Liga
+     View: Liga (Jornadas, Tabla por Jornada, Palmarés)
      ------------------------------------------------------------------------ */
 
-  function renderLigaView() {
-    const activeClubs = state.clubs.filter((c) => c.inLeague);
-    const minClubs = 4;
+  function renderLeagueView() {
+    const tab = ui.subTab.league;
+    const segHtml = `
+      <div class="segmented-bar">
+        <button class="seg-btn${tab === "matches" ? " active" : ""}" type="button" data-subtab="league:matches">Jornadas</button>
+        <button class="seg-btn${tab === "table" ? " active" : ""}" type="button" data-subtab="league:table">Tabla</button>
+        <button class="seg-btn${tab === "palmares" ? " active" : ""}" type="button" data-subtab="league:palmares">Palmarés</button>
+      </div>
+    `;
 
-    if (activeClubs.length < minClubs) {
-      const pct = Math.min(100, Math.round((activeClubs.length / minClubs) * 100));
+    if (tab === "palmares") {
+      return segHtml + renderPalmaresSection("league");
+    }
+
+    if (!state.seasonStarted) {
+      return segHtml + renderPreSeasonCard();
+    }
+
+    if (tab === "table") {
+      return segHtml + renderLeagueTableTab();
+    }
+
+    return segHtml + renderLeagueMatchesTab();
+  }
+
+  function renderPreSeasonCard() {
+    const check = PitchSim.canStartSeason(state);
+    const pct = Math.min(100, Math.round((check.count / check.minRequired) * 100));
+    const seasonLabel = PitchSim.formatSeasonLabel(state.season);
+
+    if (!check.ok) {
       return `
         <div class="glass-surface onboarding-card">
-          <div class="badge-tag blue">Configuración Inicial</div>
-          <div class="onboarding-count">${activeClubs.length} / ${minClubs}</div>
-          <p style="margin:0;font-size:13.5px;color:var(--text-soft)">
-            Crea al menos ${minClubs} clubes activos en Liga para arrancar la Temporada ${state.seasonNumber}, o carga una liga de prueba lista para jugar.
+          <span class="badge-tag blue">${esc(seasonLabel)}</span>
+          <div class="onboarding-count">${check.count} / ${check.minRequired}</div>
+          <p style="margin:0;font-size:13.5px;color:var(--text-soft);">
+            Crea al menos ${check.minRequired} clubes activos para generar el calendario de ${esc(state.settings.leagueName)} y ${esc(state.settings.cupName)}.
           </p>
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button class="glass-pill primary" data-action="open-club-form">${ICONS.plus} Crear Club</button>
-            <button class="glass-pill" data-action="seed-demo">${ICONS.bolt} Cargar Liga Demo (12 clubes)</button>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button class="glass-pill primary" type="button" data-open-club-modal="new">${ICONS.plus}<span>Crear Club</span></button>
+            <button class="glass-pill" type="button" data-nav-view="clubs"><span>Ver Clubes</span></button>
           </div>
         </div>
       `;
     }
-
-    if (!state.season || !state.season.started) {
-      return `
-        <div class="glass-surface onboarding-card">
-          <div class="badge-tag">Temporada ${state.seasonNumber} Lista</div>
-          <div class="onboarding-count">${activeClubs.length} Clubes</div>
-          <p style="margin:6px 0 18px;font-size:13.5px;color:var(--text-soft)">
-            Se generará el calendario completo de Liga (ida y vuelta), el cuadro de Copa y la Supercopa.
-          </p>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button class="glass-pill primary" data-action="start-season">${ICONS.play} Iniciar Temporada ${state.seasonNumber}</button>
-            <button class="glass-pill" data-nav="clubs">Gestionar Clubes</button>
-          </div>
-        </div>
-      `;
-    }
-
-    const tabs = [
-      { id: "jornadas", label: "Jornadas" },
-      { id: "tabla", label: "Tabla" },
-      { id: "historica", label: "Histórica" },
-      { id: "palmares", label: "Palmarés" },
-    ];
-
-    let bodyHtml = "";
-    if (UI.ligaTab === "jornadas") bodyHtml = renderLigaJornadas();
-    else if (UI.ligaTab === "tabla") bodyHtml = renderStandingsTable(PitchEngine.getStandings(state), true);
-    else if (UI.ligaTab === "historica") bodyHtml = renderStandingsTable(PitchEngine.getAllTimeStandings(state), false);
-    else if (UI.ligaTab === "palmares") bodyHtml = renderPalmaresSection("liga");
 
     return `
-      <div class="segmented-bar">
-        ${tabs.map((t) => `<button class="seg-btn ${UI.ligaTab === t.id ? "active" : ""}" data-subtab="liga" data-val="${t.id}">${t.label}</button>`).join("")}
+      <div class="glass-surface onboarding-card">
+        <span class="badge-tag">${esc(seasonLabel)}</span>
+        <div class="onboarding-count">${check.count} Clubes Listos</div>
+        <p style="margin:0 0 18px;font-size:13.5px;color:var(--text-soft);">
+          Puedes ajustar clubes, mover equipos al banco o editar rivalidades antes de iniciar la temporada.
+        </p>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button class="glass-pill primary" type="button" id="startSeasonBtn">
+            ${ICONS.play}
+            <span>Iniciar ${esc(PitchSim.formatSeasonShort(state.season))}</span>
+          </button>
+          <button class="glass-pill" type="button" data-nav-view="clubs"><span>Gestionar Clubes</span></button>
+        </div>
       </div>
-      ${bodyHtml}
     `;
   }
 
-  function renderLigaJornadas() {
-    const rounds = state.season.ligaRounds || [];
-    if (!rounds.length) return `<div class="glass-surface action-bar">Sin jornadas generadas.</div>`;
+  function renderLeagueMatchesTab() {
+    syncRoundDefaults();
+    const totalRounds = PitchSim.getTotalLeagueRounds(state);
+    const roundMatches = state.leagueMatches.filter((m) => m.round === ui.selectedRound);
+    const playedCount = roundMatches.filter((m) => m.played).length;
+    const allPlayedInRound = roundMatches.length > 0 && playedCount === roundMatches.length;
+    const seasonDone = PitchSim.isSeasonComplete(state);
 
-    if (UI.selectedJornada >= rounds.length) UI.selectedJornada = rounds.length - 1;
-    if (UI.selectedJornada < 0) UI.selectedJornada = 0;
+    let pillsHtml = `<div class="pill-nav-row">`;
+    for (let r = 1; r <= totalRounds; r++) {
+      const rms = state.leagueMatches.filter((m) => m.round === r);
+      const isDone = rms.length > 0 && rms.every((m) => m.played);
+      const isAct = r === ui.selectedRound;
+      pillsHtml += `<button class="pill-nav-btn${isDone ? " done" : ""}${isAct ? " active" : ""}" type="button" data-select-round="${r}">J${r}</button>`;
+    }
+    pillsHtml += `</div>`;
 
-    const currentMatches = rounds[UI.selectedJornada] || [];
-    const pendingInRound = currentMatches.filter((m) => !m.played).length;
-    const seasonComplete = PitchEngine.isSeasonComplete(state);
-
-    let actionBtnHtml = "";
-    if (seasonComplete) {
-      actionBtnHtml = `<button class="glass-pill primary" data-action="finalize-season">${ICONS.trophy} Cerrar Temporada ${state.seasonNumber}</button>`;
-    } else if (pendingInRound > 0) {
-      actionBtnHtml = `<button class="glass-pill primary" data-action="sim-jornada" data-round="${UI.selectedJornada}">${ICONS.play} Simular J${UI.selectedJornada + 1}</button>`;
-    } else {
-      const nextIdx = getNextUnplayedJornada();
-      if (rounds[nextIdx] && rounds[nextIdx].some((m) => !m.played)) {
-        actionBtnHtml = `<button class="glass-pill" data-action="select-jornada" data-round="${nextIdx}">Ir a J${nextIdx + 1} ${ICONS.chevronRight}</button>`;
-      } else {
-        actionBtnHtml = `<span class="badge-tag">Liga completada</span>`;
-      }
+    let primaryActionHtml = "";
+    if (seasonDone) {
+      primaryActionHtml = `
+        <button class="glass-pill sm primary" type="button" id="finishSeasonBtn">
+          ${ICONS.trophy}
+          <span>Cerrar ${esc(PitchSim.formatSeasonShort(state.season))}</span>
+        </button>
+      `;
+    } else if (!allPlayedInRound) {
+      primaryActionHtml = `
+        <button class="glass-pill sm primary" type="button" data-sim-round="${ui.selectedRound}">
+          ${ICONS.play}
+          <span>Simular J${ui.selectedRound}</span>
+        </button>
+      `;
+    } else if (ui.selectedRound < totalRounds) {
+      primaryActionHtml = `
+        <button class="glass-pill sm" type="button" data-select-round="${ui.selectedRound + 1}">
+          <span>Siguiente J${ui.selectedRound + 1}</span>
+          ${ICONS.chevronRight}
+        </button>
+      `;
     }
 
-    return `
+    const actionBar = `
       <div class="glass-surface action-bar">
         <div class="action-meta">
-          <strong>Jornada ${UI.selectedJornada + 1} de ${rounds.length}</strong>
-          ${pendingInRound > 0 ? `${pendingInRound} partido(s) por jugar` : "Jornada completada"}
+          <strong>Jornada ${ui.selectedRound} de ${totalRounds}</strong>
+          <span>${esc(PitchSim.formatSeasonLabel(state.season))} · ${playedCount}/${roundMatches.length} jugados</span>
         </div>
-        ${actionBtnHtml}
-      </div>
-      <div class="pill-nav-row">
-        ${rounds.map((r, idx) => {
-          const done = r.every((m) => m.played);
-          return `<button class="pill-nav-btn ${idx === UI.selectedJornada ? "active" : ""} ${done ? "done" : ""}" data-action="select-jornada" data-round="${idx}">J${idx + 1}</button>`;
-        }).join("")}
-      </div>
-      <div class="match-list">
-        ${currentMatches.map((m) => renderMatchCard(m, "liga")).join("")}
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="glass-pill sm" type="button" data-dl-matchday="${ui.selectedRound}" title="Descargar todos los partidos de la Jornada ${ui.selectedRound}">
+            ${ICONS.download}
+            <span>Jornada</span>
+          </button>
+          ${primaryActionHtml}
+        </div>
       </div>
     `;
+
+    const cardsHtml = `
+      <div class="match-list">
+        ${roundMatches.map((m) => renderMatchCard(m, "league")).join("")}
+      </div>
+    `;
+
+    return actionBar + pillsHtml + cardsHtml;
   }
 
-  function renderStandingsTable(rows, showZones) {
-    if (!rows || !rows.length) {
-      return `<div class="glass-surface onboarding-card"><p style="margin:0;color:var(--text-dim)">Todavía no hay partidos registrados.</p></div>`;
-    }
+  function renderLeagueTableTab() {
+    syncRoundDefaults();
+    const totalRounds = PitchSim.getTotalLeagueRounds(state);
+    const maxPlayed = PitchSim.getMaxPlayedLeagueRound(state);
+    const selectedR = ui.selectedTableRound || (maxPlayed > 0 ? maxPlayed : 1);
 
-    const total = rows.length;
+    const rows = PitchSim.computeStandings(state, selectedR);
+    const relegCount = Math.max(0, Math.min(Number(state.settings.promotionRelegation) || 0, Math.floor(rows.length / 2)));
+
+    let roundPills = `<div class="pill-nav-row">`;
+    for (let r = 1; r <= totalRounds; r++) {
+      const rms = state.leagueMatches.filter((m) => m.round === r);
+      const isDone = rms.length > 0 && rms.every((m) => m.played);
+      const isAct = r === selectedR;
+      roundPills += `<button class="pill-nav-btn${isDone ? " done" : ""}${isAct ? " active" : ""}" type="button" data-select-table-round="${r}">J${r}</button>`;
+    }
+    roundPills += `</div>`;
+
+    const actionBar = `
+      <div class="glass-surface action-bar">
+        <div class="action-meta">
+          <strong>Tabla · Hasta Jornada ${selectedR}</strong>
+          <span>${esc(PitchSim.formatSeasonLabel(state.season))}</span>
+        </div>
+        <button class="glass-pill sm primary" type="button" data-dl-table="${selectedR}">
+          ${ICONS.download}
+          <span>Descargar Tabla</span>
+        </button>
+      </div>
+    `;
+
+    const tbody = rows
+      .map((row, idx) => {
+        const pos = idx + 1;
+        const zoneCls =
+          pos === 1
+            ? "zone-top"
+            : relegCount > 0 && pos > rows.length - relegCount
+              ? "zone-bottom"
+              : "";
+        const gdStr = row.gd > 0 ? `+${row.gd}` : String(row.gd);
+        const form = row.form.slice(-5);
+        const dots = [];
+        for (let i = 0; i < 5; i++) {
+          const val = form[i];
+          dots.push(`<span class="form-dot ${val || "empty"}"></span>`);
+        }
+
+        return `
+          <tr class="${zoneCls}" data-open-club="${esc(row.club.id)}">
+            <td>${pos}</td>
+            <td class="col-club">
+              <div class="table-club-cell">
+                ${renderClubBadge(row.club, "xs")}
+                <span>${esc(row.club.name)}</span>
+              </div>
+            </td>
+            <td>${row.played}</td>
+            <td>${row.w}</td>
+            <td>${row.d}</td>
+            <td>${row.l}</td>
+            <td>${gdStr}</td>
+            <td class="pts-cell">${row.pts}</td>
+            <td><div class="form-dots">${dots.join("")}</div></td>
+          </tr>
+        `;
+      })
+      .join("");
+
     return `
+      ${actionBar}
+      ${roundPills}
       <div class="glass-surface table-card">
         <table class="standings-table">
           <thead>
@@ -558,39 +642,11 @@
               <th>E</th>
               <th>P</th>
               <th>DG</th>
-              <th>Pts</th>
-              ${showZones ? "<th>Forma</th>" : ""}
+              <th>PTS</th>
+              <th>Forma</th>
             </tr>
           </thead>
-          <tbody>
-            ${rows.map((r, idx) => {
-              const club = PitchEngine.getClubById(state, r.clubId);
-              let zoneClass = "";
-              if (showZones) {
-                if (idx === 0) zoneClass = "zone-top";
-                else if (total >= 8 && idx >= total - 2) zoneClass = "zone-bottom";
-              }
-              const dgStr = r.dg > 0 ? `+${r.dg}` : `${r.dg}`;
-              return `
-                <tr class="${zoneClass}" data-open-club="${r.clubId}">
-                  <td>${idx + 1}</td>
-                  <td class="col-club">
-                    <div class="table-club-cell">
-                      ${renderClubBadge(club, "xs")}
-                      <span style="font-weight:700">${esc(club ? club.name : "Club")}</span>
-                    </div>
-                  </td>
-                  <td>${r.pj}</td>
-                  <td>${r.g}</td>
-                  <td>${r.e}</td>
-                  <td>${r.p}</td>
-                  <td>${dgStr}</td>
-                  <td class="pts-cell">${r.pts}</td>
-                  ${showZones ? `<td>${renderFormDots(r.form)}</td>` : ""}
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
+          <tbody>${tbody}</tbody>
         </table>
       </div>
     `;
@@ -600,1109 +656,1123 @@
      View: Copa
      ------------------------------------------------------------------------ */
 
-  function renderCopaView() {
-    if (!state.season || !state.season.started) {
-      return `
-        <div class="glass-surface onboarding-card">
-          <p style="margin:0 0 14px;color:var(--text-soft)">Inicia la Temporada ${state.seasonNumber} en Liga para generar el cuadro de Copa.</p>
-          <button class="glass-pill primary" data-nav="liga">Ir a Liga</button>
-        </div>
-      `;
+  function renderCupView() {
+    const tab = ui.subTab.cup;
+    const segHtml = `
+      <div class="segmented-bar">
+        <button class="seg-btn${tab === "bracket" ? " active" : ""}" type="button" data-subtab="cup:bracket">Eliminatorias</button>
+        <button class="seg-btn${tab === "palmares" ? " active" : ""}" type="button" data-subtab="cup:palmares">Palmarés</button>
+      </div>
+    `;
+
+    if (tab === "palmares") {
+      return segHtml + renderPalmaresSection("cup");
     }
 
-    const tabs = [
-      { id: "rondas", label: "Eliminatorias" },
-      { id: "palmares", label: "Palmarés" },
-    ];
+    if (!state.seasonStarted || !state.cup || !state.cup.active || state.cup.rounds.length === 0) {
+      return (
+        segHtml +
+        `
+        <div class="glass-surface onboarding-card">
+          <span class="badge-tag purple">${esc(PitchSim.formatSeasonLabel(state.season))}</span>
+          <p style="margin:14px 0 0;font-size:13.5px;color:var(--text-soft);">
+            Inicia la temporada en la pestaña de Liga para sortear los cruces de ${esc(state.settings.cupName)}.
+          </p>
+        </div>
+      `
+      );
+    }
 
-    let bodyHtml = "";
-    if (UI.copaTab === "rondas") {
-      const rounds = state.season.copaRounds || [];
-      if (!rounds.length) {
-        bodyHtml = `<div class="glass-surface onboarding-card"><p style="margin:0;color:var(--text-dim)">No hay partidos de Copa disponibles esta temporada.</p></div>`;
-      } else {
-        if (UI.selectedCopaRound >= rounds.length) UI.selectedCopaRound = rounds.length - 1;
-        if (UI.selectedCopaRound < 0) UI.selectedCopaRound = 0;
+    const rounds = state.cup.rounds;
+    const currentIdx = rounds.findIndex((r) => r.matches.some((m) => !m.played));
+    const champ = state.cup.championId ? PitchSim.getClub(state, state.cup.championId) : null;
+    const seasonDone = PitchSim.isSeasonComplete(state);
 
-        const round = rounds[UI.selectedCopaRound];
-        const pending = round.matches.filter((m) => !m.played && m.homeId && m.awayId).length;
-        const seasonComplete = PitchEngine.isSeasonComplete(state);
+    let actionRight = "";
+    if (seasonDone) {
+      actionRight = `<button class="glass-pill sm primary" type="button" id="finishSeasonBtn">${ICONS.trophy}<span>Cerrar ${esc(PitchSim.formatSeasonShort(state.season))}</span></button>`;
+    } else if (currentIdx !== -1) {
+      actionRight = `<button class="glass-pill sm primary" type="button" data-sim-cup-round="${currentIdx}">${ICONS.play}<span>Simular ${esc(rounds[currentIdx].name)}</span></button>`;
+    }
 
-        let rightCtrl = `<span class="badge-tag gold">Completada</span>`;
-        if (seasonComplete) {
-          rightCtrl = `<button class="glass-pill primary" data-action="finalize-season">${ICONS.trophy} Cerrar Temporada ${state.seasonNumber}</button>`;
-        } else if (pending > 0) {
-          rightCtrl = `<button class="glass-pill primary" data-action="sim-copa-round" data-round="${UI.selectedCopaRound}">${ICONS.play} Simular Ronda</button>`;
-        }
+    const topCard = `
+      <div class="glass-surface action-bar">
+        <div class="action-meta">
+          <strong>${champ ? `Campeón: ${esc(champ.name)}` : esc(rounds[currentIdx === -1 ? rounds.length - 1 : currentIdx].name)}</strong>
+          <span>${esc(PitchSim.formatSeasonLabel(state.season))}</span>
+        </div>
+        ${actionRight}
+      </div>
+    `;
 
-        bodyHtml = `
-          <div class="glass-surface action-bar">
-            <div class="action-meta">
-              <strong>${esc(round.name)}</strong>
-              ${pending > 0 ? `${pending} cruce(s) pendiente(s)` : "Ronda finalizada"}
-            </div>
-            ${rightCtrl}
-          </div>
-          <div class="pill-nav-row">
-            ${rounds.map((r, idx) => `<button class="pill-nav-btn ${idx === UI.selectedCopaRound ? "active" : ""}" data-action="select-copa-round" data-round="${idx}">${esc(r.name)}</button>`).join("")}
-          </div>
+    const roundsHtml = rounds
+      .slice()
+      .reverse()
+      .map((round) => {
+        const isFinal = round.name === "Final";
+        return `
+          <div class="section-label">${esc(round.name)}</div>
           <div class="match-list">
-            ${round.matches.map((m) => renderMatchCard(m, "copa")).join("")}
+            ${round.matches
+              .map((m) => renderMatchCard(m, "cup", { neutralVenue: isFinal, roundLabel: round.name }))
+              .join("")}
           </div>
         `;
-      }
-    } else {
-      bodyHtml = renderPalmaresSection("copa");
-    }
+      })
+      .join("");
 
-    return `
-      <div class="segmented-bar">
-        ${tabs.map((t) => `<button class="seg-btn ${UI.copaTab === t.id ? "active" : ""}" data-subtab="copa" data-val="${t.id}">${t.label}</button>`).join("")}
-      </div>
-      ${bodyHtml}
-    `;
+    return segHtml + topCard + roundsHtml;
   }
 
   /* ------------------------------------------------------------------------
      View: Supercopa
      ------------------------------------------------------------------------ */
 
-  function renderSupercopaView() {
-    const tabs = [
-      { id: "final", label: "Final" },
-      { id: "palmares", label: "Palmarés" },
-    ];
+  function renderSupercupView() {
+    const tab = ui.subTab.supercup;
+    const segHtml = `
+      <div class="segmented-bar">
+        <button class="seg-btn${tab === "final" ? " active" : ""}" type="button" data-subtab="supercup:final">Final</button>
+        <button class="seg-btn${tab === "palmares" ? " active" : ""}" type="button" data-subtab="supercup:palmares">Palmarés</button>
+      </div>
+    `;
 
-    let bodyHtml = "";
-    if (UI.supercopaTab === "final") {
-      const match = state.season ? state.season.supercopaMatch : null;
-      if (!match) {
-        bodyHtml = `
-          <div class="glass-surface onboarding-card">
-            <div class="badge-tag purple">Supercopa</div>
-            <p style="margin:12px 0 0;font-size:13.5px;color:var(--text-soft)">
-              La Supercopa se disputa a partir de la Temporada 2 entre el campeón de Liga y el campeón de Copa de la campaña anterior.
-            </p>
-          </div>
-        `;
-      } else {
-        const seasonComplete = PitchEngine.isSeasonComplete(state);
-        let rightCtrl = `<span class="badge-tag gold">Disputada</span>`;
-        if (!match.played) {
-          rightCtrl = `<button class="glass-pill primary" data-action="sim-match" data-comp="supercopa" data-match-id="${esc(match.id)}">${ICONS.play} Jugar Final</button>`;
-        } else if (seasonComplete) {
-          rightCtrl = `<button class="glass-pill primary" data-action="finalize-season">${ICONS.trophy} Cerrar Temporada ${state.seasonNumber}</button>`;
-        }
-
-        bodyHtml = `
-          <div class="glass-surface action-bar">
-            <div class="action-meta">
-              <strong>Final · Temporada ${state.seasonNumber}</strong>
-              Partido único en estadio neutral
-            </div>
-            ${rightCtrl}
-          </div>
-          <div class="match-list">
-            ${renderMatchCard(match, "supercopa")}
-          </div>
-        `;
-      }
-    } else {
-      bodyHtml = renderPalmaresSection("supercopa");
+    if (tab === "palmares") {
+      return segHtml + renderPalmaresSection("supercup");
     }
 
-    return `
-      <div class="segmented-bar">
-        ${tabs.map((t) => `<button class="seg-btn ${UI.supercopaTab === t.id ? "active" : ""}" data-subtab="supercopa" data-val="${t.id}">${t.label}</button>`).join("")}
+    if (!state.supercup || !state.supercup.active || !state.supercup.match) {
+      const nextSeason = state.season === 1 ? PitchSim.formatSeasonLabel(2) : PitchSim.formatSeasonLabel(state.season);
+      return (
+        segHtml +
+        `
+        <div class="glass-surface onboarding-card">
+          <span class="badge-tag gold">${esc(PitchSim.formatSeasonLabel(state.season))}</span>
+          <p style="margin:14px 0 0;font-size:13.5px;color:var(--text-soft);">
+            ${
+              state.season === 1
+                ? `La primera edición de ${esc(state.settings.supercupName)} se disputará al comenzar la ${esc(nextSeason)} entre los campeones de Liga y Copa de ${esc(PitchSim.formatSeasonYear(1))}.`
+                : `Inicia la temporada para disputar la final de ${esc(state.settings.supercupName)}.`
+            }
+          </p>
+        </div>
+      `
+      );
+    }
+
+    const match = state.supercup.match;
+    const champ = state.supercup.championId ? PitchSim.getClub(state, state.supercup.championId) : null;
+    const seasonDone = PitchSim.isSeasonComplete(state);
+
+    let actionRight = "";
+    if (!match.played) {
+      actionRight = `<button class="glass-pill sm primary" type="button" data-sim-match="${esc(match.id)}" data-sim-comp="supercup">${ICONS.play}<span>Simular Final</span></button>`;
+    } else if (seasonDone) {
+      actionRight = `<button class="glass-pill sm primary" type="button" id="finishSeasonBtn">${ICONS.trophy}<span>Cerrar ${esc(PitchSim.formatSeasonShort(state.season))}</span></button>`;
+    }
+
+    const actionBar = `
+      <div class="glass-surface action-bar">
+        <div class="action-meta">
+          <strong>${champ ? `Campeón: ${esc(champ.name)}` : `Final · ${esc(state.settings.supercupName)}`}</strong>
+          <span>${esc(PitchSim.formatSeasonLabel(state.season))}</span>
+        </div>
+        ${actionRight}
       </div>
-      ${bodyHtml}
     `;
+
+    return (
+      segHtml +
+      actionBar +
+      `<div class="match-list">${renderMatchCard(match, "supercup", { neutralVenue: true, roundLabel: "Final · Partido Único" })}</div>`
+    );
   }
 
   /* ------------------------------------------------------------------------
-     Palmarés Shared Section
+     Shared Palmarés & Editions Renderer
      ------------------------------------------------------------------------ */
 
-  function renderPalmaresSection(comp) {
-    const data = PitchEngine.getPalmares(state, comp);
-    const trophyKey = comp === "liga" ? "ligaTrophy" : comp === "copa" ? "copaTrophy" : "supercopaTrophy";
+  function renderPalmaresSection(compType) {
+    const ranking = PitchSim.computePalmares(state, compType);
+    const editions = (state.editions[compType] || []).slice().reverse();
 
-    if (!data.ranking.length) {
+    if (ranking.length === 0 && editions.length === 0) {
       return `
         <div class="glass-surface onboarding-card">
-          <p style="margin:0;color:var(--text-dim)">Aún no hay campeones registrados en esta competición.</p>
+          <p style="margin:0;font-size:13.5px;color:var(--text-dim);">
+            Aún no hay campeones registrados en ${esc(getCompName(compType))}.
+          </p>
         </div>
       `;
     }
 
-    return `
-      <div class="section-label">Cuadro de Honor</div>
-      <div class="glass-surface" style="overflow:hidden;margin-bottom:14px">
-        ${data.ranking.map((row, idx) => {
-          const club = PitchEngine.getClubById(state, row.clubId);
-          const runnerOnly = row.titles === 0;
-          return `
-            <div class="palmares-row ${runnerOnly ? "runner-only" : ""}" data-open-club="${row.clubId}">
-              <div class="palmares-left">
-                <div class="palmares-rank">${runnerOnly ? "–" : idx + 1}</div>
-                ${renderClubBadge(club, runnerOnly ? "xs" : "sm")}
-                <div class="palmares-info">
-                  <div class="palmares-club-name">${esc(club ? club.name : "Club")}</div>
-                  ${row.titleYears.length ? `<div class="palmares-years">T${row.titleYears.join(", T")}</div>` : ""}
-                  ${row.runnerYears.length ? `<div class="palmares-runner-years">Subcampeón: T${row.runnerYears.join(", T")}</div>` : ""}
-                </div>
-              </div>
-              <div class="palmares-counts">
-                ${!runnerOnly ? `
-                  <div class="palmares-titles-box">
-                    ${renderTrophyVisual(trophyKey, "palmares-trophy-mini")}
-                    <span class="palmares-titles-num">${row.titles}</span>
-                  </div>
-                ` : ""}
-                <div class="palmares-sub-box">
-                  <div class="palmares-sub-num">${row.runnersUp}</div>
-                  <div class="palmares-sub-lbl">Sub</div>
-                </div>
+    const rankHtml = ranking
+      .map((entry, idx) => {
+        const club = entry.club;
+        const winYears = entry.titleSeasons.map((s) => PitchSim.formatSeasonYear(s)).join(", ");
+        const subYears = entry.runnerUpSeasons.map((s) => PitchSim.formatSeasonYear(s)).join(", ");
+        return `
+          <div class="palmares-row${entry.titles === 0 ? " runner-only" : ""}" data-open-club="${esc(club.id)}">
+            <div class="palmares-left">
+              <div class="palmares-rank">${entry.titles > 0 ? idx + 1 : "–"}</div>
+              ${renderClubBadge(club, "sm")}
+              <div class="palmares-info">
+                <div class="palmares-club-name">${esc(club.name)}</div>
+                ${winYears ? `<div class="palmares-years">${esc(winYears)}</div>` : ""}
+                ${subYears ? `<div class="palmares-runner-years">Sub: ${esc(subYears)}</div>` : ""}
               </div>
             </div>
-          `;
-        }).join("")}
-      </div>
+            <div class="palmares-counts">
+              <div class="palmares-titles-box">
+                ${renderTrophyIcon(compType, "palmares-trophy-mini")}
+                <span class="palmares-titles-num">${entry.titles}</span>
+              </div>
+              <div class="palmares-sub-box">
+                <div class="palmares-sub-num">${entry.runnersUp}</div>
+                <div class="palmares-sub-lbl">Sub</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
 
-      <div class="section-label">Ediciones</div>
-      <div class="glass-surface" style="overflow:hidden">
-        ${data.editions.slice().reverse().map((ed) => {
-          const champ = PitchEngine.getClubById(state, ed.championId);
-          const runner = PitchEngine.getClubById(state, ed.runnerUpId);
-          return `
-            <div class="edition-row">
-              <span class="badge-tag gold">T${ed.season}</span>
-              <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
-                ${renderClubBadge(champ, "xs")}
-                <strong style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(champ ? champ.name : "Campeón")}</strong>
-              </div>
-              <div style="font-size:11.5px;color:var(--text-dim);text-align:right">
-                ${ed.score ? `<div>${esc(ed.score)}</div>` : ""}
-                <div>Sub: ${esc(runner ? runner.abbr : "–")}</div>
-              </div>
+    const editionsHtml = editions
+      .map((ed) => {
+        const champ = PitchSim.getClub(state, ed.championId);
+        const runner = PitchSim.getClub(state, ed.runnerUpId);
+        const meta = ed.scoreText ? ed.scoreText : ed.championPts != null ? `${ed.championPts} pts` : "";
+        return `
+          <div class="edition-row">
+            <span class="badge-tag gold">${esc(PitchSim.formatSeasonShort(ed.season))}</span>
+            ${renderClubBadge(champ, "xs")}
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13.5px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(champ ? champ.name : "—")}</div>
+              <div style="font-size:11.5px;color:var(--text-dim);">Subcampeón: ${esc(runner ? runner.name : "—")}</div>
             </div>
-          `;
-        }).join("")}
-      </div>
+            ${meta ? `<span style="font-size:12px;font-weight:700;color:var(--text-soft);">${esc(meta)}</span>` : ""}
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="section-label">Títulos por Club</div>
+      <div class="glass-surface" style="overflow:hidden;">${rankHtml}</div>
+      ${
+        editions.length > 0
+          ? `<div class="section-label">Historial de Ediciones</div><div class="glass-surface" style="overflow:hidden;">${editionsHtml}</div>`
+          : ""
+      }
     `;
   }
 
   /* ------------------------------------------------------------------------
-     View: Clubs List & Club Profile
+     View: Clubs Directory & Club Profile
      ------------------------------------------------------------------------ */
 
   function renderClubsView() {
-    const active = state.clubs.filter((c) => c.inLeague).sort((a, b) => b.rating - a.rating);
-    const bank = state.clubs.filter((c) => !c.inLeague).sort((a, b) => b.rating - a.rating);
+    if (ui.selectedClubId) {
+      return renderClubProfile(ui.selectedClubId);
+    }
 
-    const renderList = (list) => list.map((c) => `
-      <div class="glass-surface club-row" data-open-club="${c.id}">
-        <div class="club-row-left">
-          ${renderClubBadge(c, "sm")}
-          <div class="club-row-info">
-            <strong>
-              ${esc(c.name)}
-              <span class="badge-tag ${c.inLeague ? "" : "bank"}">${c.inLeague ? "Liga" : "Banco"}</span>
-            </strong>
-            <span>${esc(c.abbr)}${c.city ? ` · ${esc(c.city)}` : ""} · ${esc(c.stadium || "Sin estadio")} (${formatNumber(c.capacity)})</span>
-          </div>
-        </div>
-        <div class="club-row-right">
-          <div class="club-row-rating">${Math.round(c.rating)}</div>
-          <div style="font-size:10.5px;color:var(--text-dim)">OVR</div>
-        </div>
-      </div>
-    `).join("");
+    const active = PitchSim.getActiveClubs(state).sort((a, b) => b.rating - a.rating);
+    const bank = PitchSim.getBankClubs(state).sort((a, b) => b.rating - a.rating);
 
-    return `
+    const actionBar = `
       <div class="glass-surface action-bar">
         <div class="action-meta">
-          <strong>Directorio de Clubes</strong>
-          ${active.length} en Liga · ${bank.length} en Banco
+          <strong>${state.clubs.length} Clubes Registrados</strong>
+          <span>${active.length} activos · ${bank.length} en banco</span>
         </div>
-        <button class="glass-pill primary" data-action="open-club-form">${ICONS.plus} Nuevo</button>
+        <button class="glass-pill sm primary" type="button" data-open-club-modal="new">
+          ${ICONS.plus}
+          <span>Nuevo Club</span>
+        </button>
       </div>
+    `;
 
-      <div class="section-label">Primera División (${active.length})</div>
-      ${active.length ? renderList(active) : `<div class="glass-surface onboarding-card"><p style="margin:0;color:var(--text-dim)">No hay clubes en Liga.</p></div>`}
+    const renderList = (list, isBank) =>
+      list
+        .map((c) => {
+          const totalTitles = (c.titles.league || 0) + (c.titles.cup || 0) + (c.titles.supercup || 0);
+          return `
+            <div class="glass-surface club-row" data-open-club="${esc(c.id)}">
+              <div class="club-row-left">
+                ${renderClubBadge(c, "sm")}
+                <div class="club-row-info">
+                  <strong>
+                    <span>${esc(c.name)}</span>
+                    ${isBank ? `<span class="badge-tag bank">Banco</span>` : ""}
+                  </strong>
+                  <span>${esc(c.abbr)} · ${esc(c.city || "Sin ciudad")} · ${esc(c.stadium || "Estadio")}</span>
+                </div>
+              </div>
+              <div class="club-row-right">
+                <div class="club-row-rating">${c.rating}</div>
+                <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${totalTitles > 0 ? `${totalTitles} tít.` : `Est. ${c.founded || 1867}`}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
 
-      ${bank.length ? `<div class="section-label">Banco de Clubes (${bank.length})</div>${renderList(bank)}` : ""}
+    if (state.clubs.length === 0) {
+      return (
+        actionBar +
+        `
+        <div class="glass-surface onboarding-card">
+          <p style="margin:0 0 16px;font-size:13.5px;color:var(--text-soft);">
+            Aún no hay clubes creados. Agrega tus primeros equipos con su ciudad, estadio, escudo y colores.
+          </p>
+          <button class="glass-pill primary" type="button" data-open-club-modal="new">
+            ${ICONS.plus}
+            <span>Crear Primer Club</span>
+          </button>
+        </div>
+      `
+      );
+    }
+
+    return `
+      ${actionBar}
+      ${active.length > 0 ? `<div class="section-label">En Liga Activa (${active.length})</div>${renderList(active, false)}` : ""}
+      ${bank.length > 0 ? `<div class="section-label">Banco de Clubes (${bank.length})</div>${renderList(bank, true)}` : ""}
     `;
   }
 
-  function renderClubProfileView() {
-    const stats = PitchEngine.getClubProfileStats(state, UI.selectedClubId);
-    if (!stats || !stats.club) {
-      return `<div class="glass-surface onboarding-card"><p>Club no encontrado.</p></div>`;
+  function renderClubProfile(clubId) {
+    const club = PitchSim.getClub(state, clubId);
+    if (!club) {
+      ui.selectedClubId = null;
+      return renderClubsView();
     }
 
-    const c = stats.club;
-    const stars = PitchEngine.ratingToStars(c.rating);
-    const streak = c.expansionStreak || 0;
-    const canSwap = !state.season || !state.season.started;
+    const stats = PitchSim.getClubAllTimeStats(state, club.id);
+    const rivalries = PitchSim.getClubRivalries(state, club.id);
+    const canToggleBank = !state.seasonStarted;
+    const streakCount = Math.max(0, Math.min(5, club.streak || 0));
 
-    const c1 = c.colorPrimary || "#0a84ff";
-    const c2 = c.colorSecondary || "#1c1c28";
+    let streakDots = "";
+    for (let i = 0; i < 5; i++) {
+      streakDots += `<span class="streak-dot${i < streakCount ? " filled" : ""}"></span>`;
+    }
+
+    const heroStyle = `--hero-c1:${hexToRgba(club.color1, 0.34)};--hero-c2:${hexToRgba(club.color2, 0.22)};`;
+
+    const rivalriesHtml =
+      rivalries.length > 0
+        ? rivalries
+            .map((rv) => {
+              const oppId = rv.clubA === club.id ? rv.clubB : rv.clubA;
+              const opp = PitchSim.getClub(state, oppId);
+              if (!opp) return "";
+              const h2h = PitchSim.computeH2H(state, club.id, opp.id);
+              return `
+                <div class="glass-surface rivalry-item">
+                  <div class="rivalry-item-left" style="cursor:pointer;" data-open-club="${esc(opp.id)}">
+                    ${renderClubBadge(opp, "sm")}
+                    <div>
+                      <div style="font-size:13.5px;font-weight:750;">${esc(rv.name || "Clásico")}</div>
+                      <div style="font-size:11.5px;color:var(--text-dim);">vs ${esc(opp.name)} · H2H ${h2h.winsA}-${h2h.draws}-${h2h.winsB}</div>
+                    </div>
+                  </div>
+                  <button class="glass-pill sm danger" type="button" data-del-rivalry="${esc(rv.id)}" title="Quitar rivalidad">${ICONS.trash}</button>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div class="glass-surface record-row"><div class="record-sub" style="margin:0;">Sin rivalidades configuradas.</div></div>`;
+
+    const identityHtml =
+      club.identityHistory && club.identityHistory.length > 0
+        ? club.identityHistory
+            .slice()
+            .reverse()
+            .map((entry) => {
+              const oldClub = {
+                name: entry.oldName,
+                abbr: entry.oldAbbr,
+                color1: entry.oldColor1,
+                color2: entry.oldColor2,
+                crest: entry.oldCrest,
+              };
+              const newClub = {
+                name: entry.newName,
+                abbr: entry.newAbbr,
+                color1: entry.newColor1,
+                color2: entry.newColor2,
+                crest: entry.newCrest,
+              };
+              return `
+                <div class="glass-surface identity-entry">
+                  <div class="record-label">${esc(PitchSim.formatSeasonLabel(entry.season || state.season))}</div>
+                  <div class="identity-compare">
+                    <div class="identity-side">
+                      ${renderClubBadge(oldClub, "xs")}
+                      <span>${esc(entry.oldName)}</span>
+                    </div>
+                    <div class="identity-arrow">→</div>
+                    <div class="identity-side">
+                      ${renderClubBadge(newClub, "xs")}
+                      <span>${esc(entry.newName)}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")
+        : "";
+
+    const historyHtml =
+      club.seasonHistory && club.seasonHistory.length > 0
+        ? club.seasonHistory
+            .slice()
+            .reverse()
+            .map(
+              (sh) => `
+              <div class="glass-surface history-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:13.5px;">${esc(PitchSim.formatSeasonLabel(sh.season))}</strong>
+                  <span class="badge-tag${sh.pos === 1 ? " gold" : " blue"}">#${sh.pos} · ${sh.pts} pts</span>
+                </div>
+                <div class="history-row">
+                  <span>PJ ${sh.played} (${sh.w}G-${sh.d}E-${sh.l}P) · GF ${sh.gf} / GC ${sh.ga}</span>
+                  <span>Val: ${sh.endRating}</span>
+                </div>
+                ${sh.cupRound ? `<div class="history-row"><span>${esc(state.settings.cupName)}: ${esc(sh.cupRound)}</span></div>` : ""}
+              </div>
+            `
+            )
+            .join("")
+        : `<div class="glass-surface record-row"><div class="record-sub" style="margin:0;">Aún no ha completado temporadas.</div></div>`;
 
     return `
-      <section class="profile-hero" style="--hero-c1:${hexToRgba(c1, 0.24)};--hero-c2:${hexToRgba(c2, 0.18)}">
-        ${renderClubBadge(c, "lg", `data-lightbox-club="${c.id}"`, "tappable profile-main-crest")}
-        <h2>${esc(c.name)}</h2>
+      <section class="profile-hero" style="${heroStyle}">
+        ${renderClubBadge(club, "lg", { lightbox: true })}
+        <h2>${esc(club.name)}</h2>
         <div class="profile-meta-pill">
-          <span>${esc(c.abbr)}</span>
-          ${c.city ? `<span>·</span><span>${esc(c.city)}</span>` : ""}
+          <span>${esc(club.abbr)}</span>
           <span>·</span>
-          <span>${c.inLeague ? "Primera División" : "Banco de Clubes"}</span>
+          <span>${esc(club.city || "Ciudad sin definir")}</span>
+          <span>·</span>
+          <span>${club.active ? "Liga Activa" : "Banco de Clubes"}</span>
         </div>
-        <div class="foundation-line">
-          Fundado en ${esc(c.founded || "2027")} · ${esc(c.stadium || "Estadio Municipal")} (${formatNumber(c.capacity)})
-        </div>
+        <div class="foundation-line">Fundado en ${esc(club.founded || 1867)} · ${esc(club.stadium || "Estadio Municipal")}</div>
         <div class="profile-actions">
-          <button class="glass-pill sm" data-action="open-club-form" data-club-id="${c.id}">${ICONS.edit} Editar</button>
-          <button class="glass-pill sm" data-action="open-rivalry-form" data-club-id="${c.id}">${ICONS.rivalry} Rivalidad</button>
-          ${canSwap ? `<button class="glass-pill sm" data-action="toggle-division" data-club-id="${c.id}">${c.inLeague ? "Mover a Banco" : "Subir a Liga"}</button>` : ""}
+          <button class="glass-pill sm" type="button" data-open-club-modal="${esc(club.id)}">${ICONS.edit}<span>Editar</span></button>
+          <button class="glass-pill sm" type="button" data-open-rivalry-modal="${esc(club.id)}">${ICONS.swords}<span>Rivalidad</span></button>
+          ${
+            canToggleBank
+              ? `<button class="glass-pill sm" type="button" data-toggle-bank="${esc(club.id)}"><span>${club.active ? "Enviar al Banco" : "Activar en Liga"}</span></button>`
+              : ""
+          }
+          ${
+            canToggleBank
+              ? `<button class="glass-pill sm danger" type="button" data-delete-club="${esc(club.id)}">${ICONS.trash}</button>`
+              : ""
+          }
         </div>
       </section>
 
       <div class="glass-surface rating-card">
         <div>
-          <div class="stat-card-title">Valoración Global</div>
-          <div><span class="rating-big">${Math.round(c.rating)}</span> <span class="rating-denom">/ 100</span></div>
+          <div class="record-label">Valoración Actual</div>
+          <div style="margin-top:3px;">
+            <span class="rating-big">${club.rating}</span>
+            <span class="rating-denom">/ 100</span>
+          </div>
         </div>
-        <div class="rating-stars-col">
-          ${renderStars(stars)}
-          <span class="rating-stars-text">${stars.toFixed(1)} / 5.0</span>
-        </div>
+        <div class="rating-stars-col">${renderStars(club.rating)}</div>
       </div>
 
       <div class="stats-grid-3">
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${renderTrophyVisual("ligaTrophy", "trophy-icon-sm")} Liga</div>
-          <div class="stat-card-value">${stats.titles.liga}</div>
+          <div class="stat-card-title">${renderTrophyIcon("league")}<span>Liga</span></div>
+          <div class="stat-card-value">${club.titles.league || 0}</div>
+          <div class="stat-card-sub">Sub: ${club.runnersUp.league || 0}</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${renderTrophyVisual("copaTrophy", "trophy-icon-sm")} Copa</div>
-          <div class="stat-card-value">${stats.titles.copa}</div>
+          <div class="stat-card-title">${renderTrophyIcon("cup")}<span>Copa</span></div>
+          <div class="stat-card-value">${club.titles.cup || 0}</div>
+          <div class="stat-card-sub">Sub: ${club.runnersUp.cup || 0}</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${renderTrophyVisual("supercopaTrophy", "trophy-icon-sm")} Super</div>
-          <div class="stat-card-value">${stats.titles.supercopa}</div>
+          <div class="stat-card-title">${renderTrophyIcon("supercup")}<span>Supercopa</span></div>
+          <div class="stat-card-value">${club.titles.supercup || 0}</div>
+          <div class="stat-card-sub">Sub: ${club.runnersUp.supercup || 0}</div>
         </div>
       </div>
 
       <div class="stats-grid">
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">Balance Histórico</div>
-          <div class="stat-card-value">${stats.totals.g}-${stats.totals.e}-${stats.totals.p}</div>
-          <div class="stat-card-sub">${stats.totals.pj} partidos jugados</div>
+          <div class="stat-card-title"><span>Balance Histórico</span></div>
+          <div class="stat-card-value">${stats.w}-${stats.d}-${stats.l}</div>
+          <div class="stat-card-sub">${stats.played} PJ · ${stats.winRate}% vic.</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">Goles</div>
-          <div class="stat-card-value">${stats.totals.gf} : ${stats.totals.gc}</div>
-          <div class="stat-card-sub">Dif. ${stats.totals.gf - stats.totals.gc >= 0 ? "+" : ""}${stats.totals.gf - stats.totals.gc}</div>
+          <div class="stat-card-title"><span>Goles Totales</span></div>
+          <div class="stat-card-value">${stats.gf}:${stats.ga}</div>
+          <div class="stat-card-sub">Dif: ${stats.gd >= 0 ? `+${stats.gd}` : stats.gd}</div>
         </div>
       </div>
 
       <div class="glass-surface stat-wide">
         <div>
-          <div class="stat-card-title">${ICONS.stadium} ${esc(c.stadium || "Estadio")}</div>
-          <div style="font-size:15px;font-weight:800;margin-top:3px">${formatNumber(c.capacity)} espectadores</div>
-          <div class="stat-card-sub">
-            ${c.city ? `${esc(c.city)} · ` : ""}Racha Top-4 para ampliación (${streak}/5 temp.)
-          </div>
+          <div class="record-label">Racha de Victorias</div>
+          <div class="record-main">${club.streak || 0} seguidas</div>
+          <div class="record-sub">Invicto actual: ${club.unbeatenStreak || 0} partidos</div>
         </div>
-        <div class="streak-dots">
-          ${[0, 1, 2, 3, 4].map((i) => `<span class="streak-dot ${i < streak ? "filled" : ""}"></span>`).join("")}
-        </div>
+        <div class="streak-dots">${streakDots}</div>
       </div>
 
       <div class="section-label">Récords del Club</div>
       <div class="glass-surface record-row">
         <div class="record-label">Mayor Victoria</div>
-        <div class="record-main">${stats.bestWin ? esc(stats.bestWin.text) : "Sin registros"}</div>
-        ${stats.bestWin ? `<div class="record-sub">${esc(stats.bestWin.meta)}</div>` : ""}
+        ${
+          club.bestWin
+            ? `<div class="record-main">${esc(club.bestWin.score)} vs ${esc(club.bestWin.opponentName)}</div>
+               <div class="record-sub">${esc(getCompName(club.bestWin.comp))} · ${esc(PitchSim.formatSeasonShort(club.bestWin.season))}</div>`
+            : `<div class="record-sub">Aún sin victorias registradas.</div>`
+        }
       </div>
       <div class="glass-surface record-row">
         <div class="record-label">Peor Derrota</div>
-        <div class="record-main">${stats.worstLoss ? esc(stats.worstLoss.text) : "Sin registros"}</div>
-        ${stats.worstLoss ? `<div class="record-sub">${esc(stats.worstLoss.meta)}</div>` : ""}
+        ${
+          club.worstLoss
+            ? `<div class="record-main">${esc(club.worstLoss.score)} vs ${esc(club.worstLoss.opponentName)}</div>
+               <div class="record-sub">${esc(getCompName(club.worstLoss.comp))} · ${esc(PitchSim.formatSeasonShort(club.worstLoss.season))}</div>`
+            : `<div class="record-sub">Aún sin derrotas registradas.</div>`
+        }
       </div>
 
-      ${stats.rivalries.length ? `
-        <div class="section-label">Rivalidades</div>
-        ${stats.rivalries.map((rv) => {
-          const otherId = rv.clubA === c.id ? rv.clubB : rv.clubA;
-          const other = PitchEngine.getClubById(state, otherId);
-          return `
-            <div class="glass-surface rivalry-item">
-              <div class="rivalry-item-left" data-open-club="${otherId}" style="cursor:pointer">
-                ${renderClubBadge(other, "xs")}
-                <div>
-                  <div style="font-size:13.5px;font-weight:750">${esc(rv.name)}</div>
-                  <div style="font-size:11.5px;color:var(--text-dim)">vs ${esc(other ? other.name : "Rival")}</div>
-                </div>
-              </div>
-              <button class="glass-pill sm danger" data-action="remove-rivalry" data-rivalry-id="${esc(rv.id)}" aria-label="Eliminar rivalidad">${ICONS.close}</button>
-            </div>
-          `;
-        }).join("")}
-      ` : ""}
+      <div class="section-label">Rivalidades</div>
+      ${rivalriesHtml}
 
-      ${c.identityHistory && c.identityHistory.length ? `
-        <div class="section-label">Historial de Identidad</div>
-        ${c.identityHistory.slice().reverse().map((h) => `
-          <div class="glass-surface identity-entry">
-            <div style="font-size:11px;color:var(--text-dim)">Temporada ${h.season}</div>
-            <div class="identity-compare">
-              <div class="identity-side">
-                ${renderClubBadge(h.before, "xs")}
-                <span>${esc(h.before.name)}</span>
-              </div>
-              <span class="identity-arrow">→</span>
-              <div class="identity-side" style="justify-content:flex-end">
-                <span>${esc(h.after.name)}</span>
-                ${renderClubBadge(h.after, "xs")}
-              </div>
-            </div>
-          </div>
-        `).join("")}
-      ` : ""}
+      ${
+        identityHtml
+          ? `<div class="section-label">Evolución de Identidad</div>${identityHtml}`
+          : ""
+      }
 
-      ${stats.history.length ? `
-        <div class="section-label">Historial por Temporada</div>
-        ${stats.history.slice().reverse().map((h) => `
-          <div class="glass-surface history-card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <strong>Temporada ${h.season}</strong>
-              <span class="badge-tag ${h.pos === 1 ? "gold" : "blue"}">#${h.pos} Liga</span>
-            </div>
-            <div class="history-row">
-              <span style="color:var(--text-dim)">${h.pts} pts · ${h.g}G ${h.e}E ${h.p}P</span>
-              <span>Copa: ${esc(h.copaStage || "–")}</span>
-            </div>
-          </div>
-        `).join("")}
-      ` : ""}
+      <div class="section-label">Historial por Temporada</div>
+      ${historyHtml}
     `;
   }
 
   /* ------------------------------------------------------------------------
-     View: Ajustes (Settings & Media)
+     View: Settings (Competition Names, Media/Trophies, Backup)
      ------------------------------------------------------------------------ */
 
-  function renderAjustesView() {
-    return `
-      <div class="section-label">Logos y Trofeos Personalizados</div>
-      <div class="media-grid">
-        ${MEDIA_SLOTS.map((slot) => {
-          const src = state.media[slot.key];
-          return `
-            <div class="glass-surface media-slot-card">
-              <div class="media-preview-box tappable" data-lightbox-media="${slot.key}" data-lightbox-title="${esc(slot.title)}">
-                ${src ? `<img src="${src}" alt="${esc(slot.title)}">` : `<span class="media-svg-fallback">${slot.fallback}</span>`}
-              </div>
-              <div class="media-slot-title">${esc(slot.title)}</div>
-              <div class="media-slot-actions">
-                <label class="glass-pill sm" style="cursor:pointer">
-                  Subir
-                  <input type="file" accept="image/*" data-media-upload="${slot.key}" style="display:none">
-                </label>
-                ${src ? `<button class="glass-pill sm danger" data-action="clear-media" data-media-key="${slot.key}" aria-label="Quitar imagen">${ICONS.close}</button>` : ""}
-              </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
+  const MEDIA_SLOTS = [
+    { key: "leagueLogo", title: "Logo de Liga", fallback: ICONS.shield },
+    { key: "leagueTrophy", title: "Trofeo de Liga", fallback: ICONS.trophy },
+    { key: "cupLogo", title: "Logo de Copa", fallback: ICONS.trophy },
+    { key: "cupTrophy", title: "Trofeo de Copa", fallback: ICONS.trophy },
+    { key: "supercupLogo", title: "Logo Supercopa", fallback: ICONS.star },
+    { key: "supercupTrophy", title: "Trofeo Supercopa", fallback: ICONS.trophy },
+  ];
 
-      <div class="section-label">Nombres de Competiciones</div>
-      <div class="glass-surface" style="padding:14px;margin-bottom:14px">
+  function renderSettingsView() {
+    const mediaHtml = MEDIA_SLOTS.map((slot) => {
+      const src = state.media[slot.key];
+      return `
+        <div class="glass-surface media-slot-card">
+          <div class="media-preview-box">
+            ${src ? `<img src="${src}" alt="${esc(slot.title)}" />` : `<span class="media-svg-fallback">${slot.fallback}</span>`}
+          </div>
+          <div class="media-slot-title">${esc(slot.title)}</div>
+          <div class="media-slot-actions">
+            <label class="glass-pill sm" style="cursor:pointer;">
+              ${ICONS.image}
+              <span>${src ? "Cambiar" : "Subir"}</span>
+              <input type="file" accept="image/*" class="hidden" data-media-upload="${slot.key}" />
+            </label>
+            ${src ? `<button class="glass-pill sm danger" type="button" data-media-clear="${slot.key}" title="Quitar">${ICONS.x}</button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="section-label">Competiciones</div>
+      <form class="glass-surface" style="padding:16px;" id="settingsForm">
         <div class="form-group">
           <label>Nombre de la Liga</label>
-          <input class="form-input" id="meta-liga-name" value="${esc(state.meta.ligaName || "Liga Nacional")}">
+          <input class="form-input" type="text" name="leagueName" value="${esc(state.settings.leagueName)}" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nombre de la Copa</label>
+            <input class="form-input" type="text" name="cupName" value="${esc(state.settings.cupName)}" required />
+          </div>
+          <div class="form-group">
+            <label>Nombre de la Supercopa</label>
+            <input class="form-input" type="text" name="supercupName" value="${esc(state.settings.supercupName)}" required />
+          </div>
         </div>
         <div class="form-group">
-          <label>Nombre de la Copa</label>
-          <input class="form-input" id="meta-copa-name" value="${esc(state.meta.copaName || "Copa Nacional")}">
+          <label>Equipos marcados en zona roja (descenso en tabla)</label>
+          <input class="form-input" type="number" min="0" max="6" name="promotionRelegation" value="${esc(state.settings.promotionRelegation)}" />
         </div>
-        <div class="form-group">
-          <label>Nombre de la Supercopa</label>
-          <input class="form-input" id="meta-supercopa-name" value="${esc(state.meta.supercopaName || "Supercopa")}">
-        </div>
-        <button class="glass-pill primary" data-action="save-meta">Guardar Nombres</button>
-      </div>
+        <button class="glass-pill primary" type="submit">Guardar Configuración</button>
+      </form>
 
-      <div class="section-label">Respaldo y Reinicio</div>
-      <div class="glass-surface" style="padding:14px;display:flex;flex-wrap:wrap;gap:8px">
-        <button class="glass-pill" data-action="export-json">${ICONS.download} Exportar JSON</button>
-        <label class="glass-pill" style="cursor:pointer">
-          ${ICONS.upload} Importar JSON
-          <input type="file" accept="application/json" id="import-json-input" style="display:none">
+      <div class="section-label">Logos y Trofeos Personalizados</div>
+      <div class="media-grid">${mediaHtml}</div>
+
+      <div class="section-label">Respaldo y Datos</div>
+      <div class="glass-surface" style="padding:16px;display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="glass-pill sm" type="button" id="exportDataBtn">${ICONS.download}<span>Exportar JSON</span></button>
+        <label class="glass-pill sm" style="cursor:pointer;">
+          ${ICONS.upload}
+          <span>Importar JSON</span>
+          <input type="file" accept="application/json" class="hidden" id="importDataInput" />
         </label>
-        <button class="glass-pill danger" data-action="reset-all">${ICONS.trash} Reiniciar Todo</button>
+        <button class="glass-pill sm danger" type="button" id="resetDataBtn">${ICONS.trash}<span>Reiniciar Todo</span></button>
       </div>
     `;
   }
 
   /* ------------------------------------------------------------------------
-     Modals (H2H, Club Form, Rivalry Form) & Liquid Glass Lightbox
+     Modals: Create/Edit Club, H2H, Rivalry, Lightbox
      ------------------------------------------------------------------------ */
 
-  function openModal(html) {
-    els.modalSheet.innerHTML = html;
-    els.modalOverlay.classList.remove("hidden");
+  function openClubModal(clubId = null) {
+    const club = clubId ? PitchSim.getClub(state, clubId) : null;
+    const isEdit = Boolean(club);
+    let tempCrest = isEdit ? club.crest || "" : "";
+
+    const modalRoot = document.getElementById("modalRoot");
+    modalRoot.innerHTML = `
+      <div class="modal-overlay" data-close-modal="true">
+        <div class="modal-sheet">
+          <div class="modal-header">
+            <h3>${isEdit ? "Editar Club" : "Nuevo Club"}</h3>
+            <button class="glass-pill sm" type="button" data-close-modal="true">${ICONS.x}</button>
+          </div>
+          <form id="clubForm" data-edit-id="${isEdit ? esc(club.id) : ""}">
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+              <div id="clubCrestPreviewWrap">
+                ${renderClubBadge(
+                  {
+                    name: isEdit ? club.name : "CLB",
+                    abbr: isEdit ? club.abbr : "CLB",
+                    color1: isEdit ? club.color1 : "#0a84ff",
+                    color2: isEdit ? club.color2 : "#1c1c28",
+                    crest: tempCrest,
+                  },
+                  "md"
+                )}
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <label class="glass-pill sm" style="cursor:pointer;">
+                  ${ICONS.image}
+                  <span>${tempCrest ? "Cambiar Escudo" : "Subir Escudo"}</span>
+                  <input type="file" accept="image/*" class="hidden" id="clubCrestInput" />
+                </label>
+                ${tempCrest ? `<button class="glass-pill sm danger" type="button" id="clearClubCrestBtn">Quitar</button>` : ""}
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Nombre del Club</label>
+                <input class="form-input" type="text" name="name" required value="${esc(isEdit ? club.name : "")}" placeholder="Ej. Real Norte FC" />
+              </div>
+              <div class="form-group">
+                <label>Abreviatura (3 letras)</label>
+                <input class="form-input" type="text" name="abbr" maxlength="4" required value="${esc(isEdit ? club.abbr : "")}" placeholder="RNF" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Ciudad</label>
+                <input class="form-input" type="text" name="city" value="${esc(isEdit ? club.city : "")}" placeholder="Ej. Monterrey" />
+              </div>
+              <div class="form-group">
+                <label>Estadio</label>
+                <input class="form-input" type="text" name="stadium" value="${esc(isEdit ? club.stadium : "")}" placeholder="Ej. Estadio Central" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Año de Fundación</label>
+                <input class="form-input" type="number" name="founded" min="1800" max="2100" value="${esc(isEdit ? club.founded || 1867 : 1867)}" />
+              </div>
+              <div class="form-group">
+                <label>Valoración (1-99)</label>
+                <input class="form-input" type="number" name="rating" min="1" max="99" value="${esc(isEdit ? club.rating : 50)}" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Color Principal</label>
+                <div class="color-picker-wrap">
+                  <input type="color" name="color1" value="${esc(isEdit ? club.color1 : "#0a84ff")}" />
+                  <span style="font-size:12px;color:var(--text-soft);">Primario</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Color Secundario</label>
+                <div class="color-picker-wrap">
+                  <input type="color" name="color2" value="${esc(isEdit ? club.color2 : "#1c1c28")}" />
+                  <span style="font-size:12px;color:var(--text-soft);">Secundario</span>
+                </div>
+              </div>
+            </div>
+
+            ${
+              isEdit
+                ? `<div class="form-hint">Los cambios de nombre, escudo o colores se guardarán en la evolución de identidad (${esc(PitchSim.formatSeasonShort(state.season))}).</div>`
+                : `<div class="form-hint">Todos los clubes nuevos comienzan con valoración base 50 (ajustable arriba si lo deseas).</div>`
+            }
+
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+              <button class="glass-pill" type="button" data-close-modal="true">Cancelar</button>
+              <button class="glass-pill primary" type="submit">${isEdit ? "Guardar Cambios" : "Crear Club"}</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const form = document.getElementById("clubForm");
+    const crestInput = document.getElementById("clubCrestInput");
+    const clearBtn = document.getElementById("clearClubCrestBtn");
+
+    const updatePreview = () => {
+      const fd = new FormData(form);
+      document.getElementById("clubCrestPreviewWrap").innerHTML = renderClubBadge(
+        {
+          name: fd.get("name") || "CLB",
+          abbr: fd.get("abbr") || "CLB",
+          color1: fd.get("color1") || "#0a84ff",
+          color2: fd.get("color2") || "#1c1c28",
+          crest: tempCrest,
+        },
+        "md"
+      );
+    };
+
+    form.addEventListener("input", updatePreview);
+
+    if (crestInput) {
+      crestInput.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          tempCrest = await compressImageFile(file, 360);
+          updatePreview();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        tempCrest = "";
+        updatePreview();
+        clearBtn.remove();
+      });
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const payload = {
+        name: String(fd.get("name") || "").trim(),
+        abbr: String(fd.get("abbr") || "").trim().toUpperCase(),
+        city: String(fd.get("city") || "").trim(),
+        stadium: String(fd.get("stadium") || "").trim(),
+        founded: parseInt(fd.get("founded"), 10) || 1867,
+        rating: Math.max(1, Math.min(99, parseInt(fd.get("rating"), 10) || 50)),
+        color1: String(fd.get("color1") || "#0a84ff"),
+        color2: String(fd.get("color2") || "#1c1c28"),
+        crest: tempCrest,
+      };
+      if (!payload.name) return;
+      if (!payload.abbr) payload.abbr = payload.name.slice(0, 3).toUpperCase();
+
+      if (isEdit) {
+        PitchSim.updateClub(state, club.id, payload);
+      } else {
+        PitchSim.createClub(state, payload);
+      }
+      PitchSim.saveState(state);
+      closeModal();
+      render();
+    });
+  }
+
+  function openH2HModal(matchId, compType) {
+    const match = findMatch(matchId, compType);
+    if (!match) return;
+    const home = PitchSim.getClub(state, match.homeId);
+    const away = PitchSim.getClub(state, match.awayId);
+    if (!home || !away) return;
+
+    const h2h = PitchSim.computeH2H(state, home.id, away.id);
+    const rivalry = PitchSim.getRivalry(state, home.id, away.id);
+
+    const pA = h2h.total > 0 ? (h2h.winsA / h2h.total) * 100 : 33.3;
+    const pD = h2h.total > 0 ? (h2h.draws / h2h.total) * 100 : 33.4;
+    const pB = h2h.total > 0 ? (h2h.winsB / h2h.total) * 100 : 33.3;
+
+    const heroBg = `background: linear-gradient(120deg, ${hexToRgba(home.color1, 0.28)}, rgba(20,20,26,0.92) 50%, ${hexToRgba(away.color1, 0.28)});`;
+    const scoreLine = match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs";
+    const penLine =
+      match.played && match.penHome != null
+        ? `<div style="font-size:11.5px;color:var(--gold);margin-top:4px;">Penales ${match.penHome} - ${match.penAway}</div>`
+        : "";
+
+    const recentHtml =
+      h2h.recent.length > 0
+        ? h2h.recent
+            .map((rm) => {
+              const rH = PitchSim.getClub(state, rm.homeId);
+              const rA = PitchSim.getClub(state, rm.awayId);
+              return `
+                <div class="h2h-recent-item">
+                  <span style="color:var(--text-dim);font-size:11px;">${esc(PitchSim.formatSeasonShort(rm.season))} · ${esc(getCompName(rm.comp))}</span>
+                  <strong>${esc(rH ? rH.abbr : "?")} ${rm.homeGoals} - ${rm.awayGoals} ${esc(rA ? rA.abbr : "?")}</strong>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div class="h2h-recent-item"><span style="color:var(--text-dim);">Aún no existen partidos previos entre ambos clubes.</span></div>`;
+
+    document.getElementById("modalRoot").innerHTML = `
+      <div class="modal-overlay" data-close-modal="true">
+        <div class="modal-sheet">
+          <div class="modal-header">
+            <h3>${rivalry ? esc(rivalry.name) : "Cara a Cara (H2H)"}</h3>
+            <button class="glass-pill sm" type="button" data-close-modal="true">${ICONS.x}</button>
+          </div>
+
+          <div class="h2h-hero" style="${heroBg}">
+            <div class="match-side">
+              ${renderClubBadge(home, "md", { lightbox: true })}
+              <div class="match-abbr">${esc(home.abbr)}</div>
+              <div class="match-name">${esc(home.name)}</div>
+            </div>
+            <div class="h2h-hero-score">
+              <div>${scoreLine}</div>
+              ${penLine}
+              <div style="font-size:11px;color:var(--text-dim);font-weight:600;margin-top:4px;">${esc(PitchSim.formatSeasonShort(match.season || state.season))}</div>
+            </div>
+            <div class="match-side">
+              ${renderClubBadge(away, "md", { lightbox: true })}
+              <div class="match-abbr">${esc(away.abbr)}</div>
+              <div class="match-name">${esc(away.name)}</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;">
+            ${
+              !match.played
+                ? `<button class="glass-pill primary" type="button" data-sim-match-modal="${esc(match.id)}" data-sim-comp="${compType}">${ICONS.play}<span>Simular Partido</span></button>`
+                : `<button class="glass-pill primary" type="button" data-dl-match="${esc(match.id)}" data-dl-comp="${compType}">${ICONS.download}<span>Descargar Imagen (1080×1080)</span></button>`
+            }
+          </div>
+
+          <div class="h2h-bar-wrap">
+            <div class="h2h-seg" style="width:${pA}%;background:${esc(home.color1)};"></div>
+            <div class="h2h-seg" style="width:${pD}%;background:var(--gray-draw);"></div>
+            <div class="h2h-seg" style="width:${pB}%;background:${esc(away.color1)};"></div>
+          </div>
+
+          <div class="h2h-tri">
+            <div><strong>${h2h.winsA}</strong><span>${esc(home.abbr)}</span></div>
+            <div><strong>${h2h.draws}</strong><span>Empates</span></div>
+            <div><strong>${h2h.winsB}</strong><span>${esc(away.abbr)}</span></div>
+          </div>
+
+          <div class="h2h-goals-grid">
+            <div class="glass-surface stat-card" style="text-align:center;">
+              <div class="record-label">Goles ${esc(home.abbr)}</div>
+              <div class="stat-card-value">${h2h.goalsA}</div>
+            </div>
+            <div class="glass-surface stat-card" style="text-align:center;">
+              <div class="record-label">Goles ${esc(away.abbr)}</div>
+              <div class="stat-card-value">${h2h.goalsB}</div>
+            </div>
+          </div>
+
+          <div class="section-label">Últimos Enfrentamientos</div>
+          ${recentHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function openRivalryModal(clubId) {
+    const club = PitchSim.getClub(state, clubId);
+    if (!club) return;
+    const others = state.clubs.filter((c) => c.id !== club.id && !PitchSim.getRivalry(state, club.id, c.id));
+
+    document.getElementById("modalRoot").innerHTML = `
+      <div class="modal-overlay" data-close-modal="true">
+        <div class="modal-sheet">
+          <div class="modal-header">
+            <h3>Nueva Rivalidad</h3>
+            <button class="glass-pill sm" type="button" data-close-modal="true">${ICONS.x}</button>
+          </div>
+          ${
+            others.length === 0
+              ? `<p style="font-size:13.5px;color:var(--text-dim);">No hay otros clubes disponibles para crear una rivalidad.</p>`
+              : `
+                <form id="rivalryForm">
+                  <div class="form-group">
+                    <label>Club Rival de ${esc(club.name)}</label>
+                    <select class="form-input" name="rivalId" required>
+                      ${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name)} (${esc(o.city || o.abbr)})</option>`).join("")}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Nombre del Clásico / Derbi</label>
+                    <input class="form-input" type="text" name="name" required placeholder="Ej. Clásico del Norte" />
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button class="glass-pill" type="button" data-close-modal="true">Cancelar</button>
+                    <button class="glass-pill primary" type="submit">Guardar Rivalidad</button>
+                  </div>
+                </form>
+              `
+          }
+        </div>
+      </div>
+    `;
+
+    const form = document.getElementById("rivalryForm");
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        PitchSim.addRivalry(state, club.id, fd.get("rivalId"), String(fd.get("name") || "").trim());
+        PitchSim.saveState(state);
+        closeModal();
+        render();
+      });
+    }
+  }
+
+  function openLightbox({ title, subtitle, imgSrc, mono, svgIcon, color1, color2 }) {
+    const c1 = color1 || "#0a84ff";
+    const c2 = color2 || "#1c1c28";
+    const contentHtml = imgSrc
+      ? `<img src="${imgSrc}" alt="${esc(title)}" />`
+      : svgIcon
+        ? `<span class="lightbox-svg-fallback">${svgIcon}</span>`
+        : `<span class="lightbox-mono-fallback">${esc(mono || "?")}</span>`;
+
+    document.getElementById("lightboxRoot").innerHTML = `
+      <div class="lightbox-overlay" data-close-lightbox="true">
+        <div class="lightbox-content">
+          <div class="lightbox-slab-wrap" style="--slab-c1:${esc(c1)};--slab-c2:${esc(c2)};">
+            <div class="lightbox-glass-slab">
+              <div class="slab-color-refract"></div>
+              ${contentHtml}
+            </div>
+          </div>
+          <div class="lightbox-title">${esc(title)}</div>
+          ${subtitle ? `<div class="lightbox-sub">${esc(subtitle)}</div>` : ""}
+          <button class="glass-pill sm" type="button" data-close-lightbox="true">Cerrar</button>
+        </div>
+      </div>
+    `;
   }
 
   function closeModal() {
-    els.modalOverlay.classList.add("hidden");
-    els.modalSheet.innerHTML = "";
-  }
-
-  function openH2HModal(comp, matchId) {
-    const match = findMatch(comp, matchId);
-    if (!match || !match.homeId || !match.awayId) return;
-
-    const home = PitchEngine.getClubById(state, match.homeId);
-    const away = PitchEngine.getClubById(state, match.awayId);
-    const h2h = PitchEngine.getH2H(state, home.id, away.id);
-    const rivalry = PitchEngine.getRivalry(state, home.id, away.id);
-
-    const total = Math.max(1, h2h.total);
-    const pA = Math.round((h2h.winsA / total) * 100);
-    const pD = Math.round((h2h.draws / total) * 100);
-    const pB = Math.max(0, 100 - pA - pD);
-
-    const heroBg = `linear-gradient(100deg, ${hexToRgba(home.colorPrimary, 0.24)} 0%, rgba(16,17,22,0.9) 50%, ${hexToRgba(away.colorPrimary, 0.24)} 100%)`;
-
-    openModal(`
-      <div class="modal-header">
-        <h3 style="display:flex;align-items:center;gap:7px">
-          ${rivalry ? `${ICONS.rivalry}<span>${esc(rivalry.name)}</span>` : "Cara a Cara (H2H)"}
-        </h3>
-        <button class="glass-pill sm" data-action="close-modal" aria-label="Cerrar">${ICONS.close}</button>
-      </div>
-
-      <div class="h2h-hero" style="background:${heroBg}">
-        <div class="match-side" data-open-club="${home.id}" style="cursor:pointer">
-          ${renderClubBadge(home, "md")}
-          <div class="match-abbr">${esc(home.abbr)}</div>
-          <div class="match-name">${esc(home.name)}</div>
-        </div>
-        <div class="h2h-hero-score">
-          ${match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs"}
-        </div>
-        <div class="match-side" data-open-club="${away.id}" style="cursor:pointer">
-          ${renderClubBadge(away, "md")}
-          <div class="match-abbr">${esc(away.abbr)}</div>
-          <div class="match-name">${esc(away.name)}</div>
-        </div>
-      </div>
-
-      ${!match.played ? `
-        <div style="text-align:center;margin-bottom:14px">
-          <button class="glass-pill primary" data-action="sim-match-modal" data-comp="${comp}" data-match-id="${esc(match.id)}">${ICONS.play} Simular Partido Ahora</button>
-        </div>
-      ` : ""}
-
-      <div class="glass-surface" style="padding:14px;margin-bottom:12px">
-        <div style="font-size:12px;color:var(--text-dim);text-align:center">
-          ${h2h.total} enfrentamiento(s) oficiales
-        </div>
-        <div class="h2h-bar-wrap">
-          <div class="h2h-seg" style="width:${pA}%;background:${home.colorPrimary || "var(--accent)"}"></div>
-          <div class="h2h-seg" style="width:${pD}%;background:var(--gray-draw)"></div>
-          <div class="h2h-seg" style="width:${pB}%;background:${away.colorPrimary || "var(--red)"}"></div>
-        </div>
-        <div class="h2h-tri">
-          <div><strong>${h2h.winsA}</strong><span>${esc(home.abbr)}</span></div>
-          <div><strong>${h2h.draws}</strong><span>Empates</span></div>
-          <div><strong>${h2h.winsB}</strong><span>${esc(away.abbr)}</span></div>
-        </div>
-        <div class="h2h-goals-grid">
-          <div class="glass-surface stat-card" style="text-align:center">
-            <div class="stat-card-title" style="justify-content:center">Goles ${esc(home.abbr)}</div>
-            <div class="stat-card-value">${h2h.goalsA}</div>
-          </div>
-          <div class="glass-surface stat-card" style="text-align:center">
-            <div class="stat-card-title" style="justify-content:center">Goles ${esc(away.abbr)}</div>
-            <div class="stat-card-value">${h2h.goalsB}</div>
-          </div>
-        </div>
-      </div>
-
-      ${h2h.recent.length ? `
-        <div class="section-label" style="margin-top:8px">Últimos Partidos</div>
-        ${h2h.recent.slice(0, 6).map((m) => {
-          const hC = PitchEngine.getClubById(state, m.homeId);
-          const aC = PitchEngine.getClubById(state, m.awayId);
-          return `
-            <div class="h2h-recent-item">
-              <span style="color:var(--text-dim)">T${m.season} · ${esc(m.comp.toUpperCase())}</span>
-              <strong>${esc(hC ? hC.abbr : "?")} ${m.homeGoals} - ${m.awayGoals} ${esc(aC ? aC.abbr : "?")}</strong>
-            </div>
-          `;
-        }).join("")}
-      ` : ""}
-    `);
-  }
-
-  function openClubFormModal(clubId) {
-    const existing = clubId ? PitchEngine.getClubById(state, clubId) : null;
-    const isEdit = !!existing;
-
-    openModal(`
-      <div class="modal-header">
-        <h3>${isEdit ? "Editar Club" : "Crear Nuevo Club"}</h3>
-        <button class="glass-pill sm" data-action="close-modal" aria-label="Cerrar">${ICONS.close}</button>
-      </div>
-      <form id="club-form" data-club-id="${isEdit ? existing.id : ""}">
-        <div class="form-row">
-          <div class="form-group">
-            <label>Nombre del Club</label>
-            <input class="form-input" name="name" required maxlength="32" value="${esc(existing ? existing.name : "")}" placeholder="Ej. Atlético Norte">
-          </div>
-          <div class="form-group">
-            <label>Siglas (3-4 letras)</label>
-            <input class="form-input" name="abbr" required maxlength="4" value="${esc(existing ? existing.abbr : "")}" placeholder="ATN">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>Ciudad</label>
-          <input class="form-input" name="city" required maxlength="34" value="${esc(existing ? existing.city || "" : "")}" placeholder="Ej. Monterrey">
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Estadio</label>
-            <input class="form-input" name="stadium" maxlength="34" value="${esc(existing ? existing.stadium : "")}" placeholder="Estadio Central">
-          </div>
-          <div class="form-group">
-            <label>Capacidad</label>
-            <input class="form-input" type="number" name="capacity" min="3000" max="150000" step="500" value="${existing ? existing.capacity : 25000}">
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Color Primario</label>
-            <div class="color-picker-wrap">
-              <input type="color" name="colorPrimary" value="${existing ? existing.colorPrimary : "#0a84ff"}">
-              <span style="font-size:12px;color:var(--text-dim)">Principal</span>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Color Secundario</label>
-            <div class="color-picker-wrap">
-              <input type="color" name="colorSecondary" value="${existing ? existing.colorSecondary : "#1c1c28"}">
-              <span style="font-size:12px;color:var(--text-dim)">Secundario</span>
-            </div>
-          </div>
-        </div>
-
-        ${!isEdit ? `
-          <div class="form-row">
-            <div class="form-group">
-              <label>Año de Fundación</label>
-              <input class="form-input" type="number" name="founded" min="1850" max="2099" value="2027">
-            </div>
-            <div class="form-group">
-              <label>Destino</label>
-              <select class="form-input" name="inLeague">
-                <option value="true" selected>Primera División</option>
-                <option value="false">Banco de Clubes</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-hint">Valoración inicial fija: <strong>50 OVR</strong> (evoluciona con los resultados).</div>
-        ` : `
-          <div class="form-group">
-            <label>Año de Fundación</label>
-            <input class="form-input" type="number" name="founded" min="1850" max="2099" value="${existing.founded || 2027}">
-          </div>
-        `}
-
-        <div class="form-group">
-          <label>Escudo (PNG transparente recomendado)</label>
-          <input class="form-input" type="file" name="crestFile" accept="image/*">
-        </div>
-
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-          <button type="button" class="glass-pill" data-action="close-modal">Cancelar</button>
-          <button type="submit" class="glass-pill primary">${isEdit ? "Guardar Cambios" : "Crear Club"}</button>
-        </div>
-      </form>
-    `);
-  }
-
-  function openRivalryFormModal(clubId) {
-    const club = PitchEngine.getClubById(state, clubId);
-    if (!club) return;
-    const others = state.clubs.filter((c) => c.id !== club.id);
-    if (!others.length) return;
-
-    openModal(`
-      <div class="modal-header">
-        <h3>Nueva Rivalidad</h3>
-        <button class="glass-pill sm" data-action="close-modal" aria-label="Cerrar">${ICONS.close}</button>
-      </div>
-      <form id="rivalry-form" data-club-a="${club.id}">
-        <div class="form-group">
-          <label>Rival de ${esc(club.name)}</label>
-          <select class="form-input" name="clubB" required>
-            ${others.map((o) => `<option value="${o.id}">${esc(o.name)} (${esc(o.abbr)})</option>`).join("")}
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Nombre del Clásico / Derbi</label>
-          <input class="form-input" name="name" required maxlength="36" placeholder="Ej. El Clásico del Norte">
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-          <button type="button" class="glass-pill" data-action="close-modal">Cancelar</button>
-          <button type="submit" class="glass-pill primary">Guardar Rivalidad</button>
-        </div>
-      </form>
-    `);
-  }
-
-  function openLightbox({ title, subtitle, imgSrc, fallbackSvg, fallbackText, c1, c2 }) {
-    const primary = c1 || "#0a84ff";
-    const secondary = c2 || "#1c1c28";
-
-    let innerVisual = "";
-    if (imgSrc) {
-      innerVisual = `<img src="${imgSrc}" alt="${esc(title)}">`;
-    } else if (fallbackSvg) {
-      innerVisual = `<span class="lightbox-svg-fallback">${fallbackSvg}</span>`;
-    } else {
-      innerVisual = `<span class="lightbox-mono-fallback">${esc(fallbackText || "")}</span>`;
-    }
-
-    els.lightboxContent.innerHTML = `
-      <div class="lightbox-slab-wrap" style="--slab-c1:${primary};--slab-c2:${secondary}">
-        <div class="lightbox-glass-slab ${imgSrc ? "has-img" : "no-crest"}">
-          <span class="slab-color-refract" aria-hidden="true"></span>
-          ${innerVisual}
-        </div>
-      </div>
-      <h3 class="lightbox-title">${esc(title || "")}</h3>
-      <p class="lightbox-sub">${esc(subtitle || "")}</p>
-      <button class="glass-pill" data-action="close-lightbox">Cerrar</button>
-    `;
-    els.lightboxOverlay.classList.remove("hidden");
+    document.getElementById("modalRoot").innerHTML = "";
   }
 
   function closeLightbox() {
-    els.lightboxOverlay.classList.add("hidden");
-    els.lightboxContent.innerHTML = "";
+    document.getElementById("lightboxRoot").innerHTML = "";
   }
 
-  function findMatch(comp, matchId) {
-    if (!state.season) return null;
-    if (comp === "liga") {
-      for (const r of state.season.ligaRounds || []) {
-        const m = r.find((x) => x.id === matchId);
-        if (m) return m;
+  function findMatch(matchId, compType) {
+    if (compType === "league") {
+      return state.leagueMatches.find((m) => m.id === matchId) || null;
+    }
+    if (compType === "cup" && state.cup && state.cup.rounds) {
+      for (const r of state.cup.rounds) {
+        const found = r.matches.find((m) => m.id === matchId);
+        if (found) return found;
       }
-    } else if (comp === "copa") {
-      for (const r of state.season.copaRounds || []) {
-        const m = r.matches.find((x) => x.id === matchId);
-        if (m) return m;
-      }
-    } else if (comp === "supercopa") {
-      if (state.season.supercopaMatch && state.season.supercopaMatch.id === matchId) {
-        return state.season.supercopaMatch;
-      }
+      return null;
+    }
+    if (compType === "supercup" && state.supercup && state.supercup.match) {
+      return state.supercup.match.id === matchId ? state.supercup.match : null;
     }
     return null;
   }
 
   /* ------------------------------------------------------------------------
-     Main Render
+     PNG Download Triggers (Calls PitchGraphics in graphics.js)
      ------------------------------------------------------------------------ */
 
-  function render() {
-    renderHeader();
-
-    let html = "";
-    if (UI.view === "liga") html = renderLigaView();
-    else if (UI.view === "copa") html = renderCopaView();
-    else if (UI.view === "supercopa") html = renderSupercopaView();
-    else if (UI.view === "clubs") html = renderClubsView();
-    else if (UI.view === "club-profile") html = renderClubProfileView();
-    else if (UI.view === "ajustes") html = renderAjustesView();
-
-    const animClass = UI.slideDir === "left" ? "view-slide-left" : "view-slide-right";
-    els.mainContent.innerHTML = `<div class="${animClass}">${html}</div>`;
+  async function runDownload(btn, task) {
+    if (!window.PitchGraphics) {
+      alert("Falta cargar el archivo graphics.js.");
+      return;
+    }
+    const prevHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span>Generando...</span>`;
+    try {
+      await task();
+    } catch (err) {
+      console.error(err);
+      alert("No se pudo generar la imagen.");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+    }
   }
 
   /* ------------------------------------------------------------------------
-     Event Delegation
+     Main Render Pipeline
      ------------------------------------------------------------------------ */
 
-  function bindEvents() {
-    els.navBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      setNavOpen(!UI.navOpen);
-    });
+  function render(animate = false) {
+    syncRoundDefaults();
+    renderTopBar();
+    renderAppHeader();
 
-    els.navBackdrop.addEventListener("click", () => setNavOpen(false));
+    const root = document.getElementById("viewRoot");
+    let html = "";
 
-    els.modalOverlay.addEventListener("click", (e) => {
-      if (e.target === els.modalOverlay) closeModal();
-    });
+    if (ui.selectedClubId) {
+      html = renderClubProfile(ui.selectedClubId);
+    } else if (ui.view === "league") {
+      html = renderLeagueView();
+    } else if (ui.view === "cup") {
+      html = renderCupView();
+    } else if (ui.view === "supercup") {
+      html = renderSupercupView();
+    } else if (ui.view === "clubs") {
+      html = renderClubsView();
+    } else if (ui.view === "settings") {
+      html = renderSettingsView();
+    }
 
-    els.lightboxOverlay.addEventListener("click", (e) => {
-      if (e.target === els.lightboxOverlay) closeLightbox();
-    });
+    root.classList.remove("view-slide-right", "view-slide-left");
+    root.innerHTML = html;
+    if (animate) {
+      void root.offsetWidth;
+      root.classList.add(ui.lastNavDir === "left" ? "view-slide-left" : "view-slide-right");
+    }
 
-    document.addEventListener("click", (e) => {
-      const target = e.target;
+    bindDynamicListeners();
+  }
 
-      const navEl = target.closest("[data-nav]");
-      if (navEl) {
-        navigateTo(navEl.dataset.nav);
-        return;
-      }
-
-      const lbClub = target.closest("[data-lightbox-club]");
-      if (lbClub) {
-        e.stopPropagation();
-        const club = PitchEngine.getClubById(state, lbClub.dataset.lightboxClub);
-        if (club) {
-          const parts = [club.abbr, club.city, club.stadium || "Estadio"].filter(Boolean);
-          openLightbox({
-            title: club.name,
-            subtitle: parts.join(" · "),
-            imgSrc: club.crest,
-            fallbackText: club.abbr,
-            c1: club.colorPrimary,
-            c2: club.colorSecondary,
-          });
-        }
-        return;
-      }
-
-      const lbMedia = target.closest("[data-lightbox-media]");
-      if (lbMedia) {
-        e.stopPropagation();
-        const key = lbMedia.dataset.lightboxMedia;
-        openLightbox({
-          title: lbMedia.dataset.lightboxTitle || "Insignia",
-          subtitle: "PitchSim",
-          imgSrc: state.media[key],
-          fallbackSvg: getMediaSlotFallback(key),
-          c1: "#0a84ff",
-          c2: "#5e5ce6",
-        });
-        return;
-      }
-
-      const subtabEl = target.closest("[data-subtab]");
-      if (subtabEl) {
-        const group = subtabEl.dataset.subtab;
-        const val = subtabEl.dataset.val;
-        if (group === "liga") UI.ligaTab = val;
-        if (group === "copa") UI.copaTab = val;
-        if (group === "supercopa") UI.supercopaTab = val;
-        render();
-        return;
-      }
-
-      const actionEl = target.closest("[data-action]");
-      if (actionEl) {
-        const action = actionEl.dataset.action;
-
-        if (action === "go-back") {
-          navigateTo(UI.prevView || "clubs", { dir: "left" });
-          return;
-        }
-        if (action === "close-modal") {
-          closeModal();
-          return;
-        }
-        if (action === "close-lightbox") {
-          closeLightbox();
-          return;
-        }
-        if (action === "seed-demo") {
-          PitchEngine.seedDemoClubs(state);
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "start-season") {
-          PitchEngine.startNewSeason(state);
-          UI.selectedJornada = 0;
-          UI.selectedCopaRound = 0;
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "select-jornada") {
-          UI.selectedJornada = parseInt(actionEl.dataset.round, 10) || 0;
-          render();
-          return;
-        }
-        if (action === "select-copa-round") {
-          UI.selectedCopaRound = parseInt(actionEl.dataset.round, 10) || 0;
-          render();
-          return;
-        }
-        if (action === "sim-match") {
-          e.stopPropagation();
-          PitchEngine.simulateMatch(state, actionEl.dataset.comp, actionEl.dataset.matchId);
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "sim-match-modal") {
-          const comp = actionEl.dataset.comp;
-          const mid = actionEl.dataset.matchId;
-          PitchEngine.simulateMatch(state, comp, mid);
-          PitchEngine.saveState(state);
-          render();
-          openH2HModal(comp, mid);
-          return;
-        }
-        if (action === "sim-jornada") {
-          const idx = parseInt(actionEl.dataset.round, 10) || 0;
-          PitchEngine.simulateMatchday(state, idx);
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "sim-copa-round") {
-          const idx = parseInt(actionEl.dataset.round, 10) || 0;
-          PitchEngine.simulateCopaRound(state, idx);
-          UI.selectedCopaRound = getNextUnplayedCopaRound();
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "finalize-season") {
-          PitchEngine.finalizeSeason(state);
-          UI.selectedJornada = 0;
-          UI.selectedCopaRound = 0;
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "open-h2h") {
-          openH2HModal(actionEl.dataset.comp, actionEl.dataset.matchId);
-          return;
-        }
-        if (action === "open-club-form") {
-          openClubFormModal(actionEl.dataset.clubId || null);
-          return;
-        }
-        if (action === "open-rivalry-form") {
-          openRivalryFormModal(actionEl.dataset.clubId);
-          return;
-        }
-        if (action === "remove-rivalry") {
-          e.stopPropagation();
-          PitchEngine.removeRivalry(state, actionEl.dataset.rivalryId);
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "toggle-division") {
-          PitchEngine.toggleClubDivision(state, actionEl.dataset.clubId);
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "clear-media") {
-          state.media[actionEl.dataset.mediaKey] = null;
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "save-meta") {
-          const l = document.getElementById("meta-liga-name");
-          const c = document.getElementById("meta-copa-name");
-          const s = document.getElementById("meta-supercopa-name");
-          if (l && l.value.trim()) state.meta.ligaName = l.value.trim();
-          if (c && c.value.trim()) state.meta.copaName = c.value.trim();
-          if (s && s.value.trim()) state.meta.supercopaName = s.value.trim();
-          PitchEngine.saveState(state);
-          render();
-          return;
-        }
-        if (action === "export-json") {
-          const json = PitchEngine.exportStateJSON(state);
-          const blob = new Blob([json], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `pitchsim-backup-T${state.seasonNumber}.json`;
-          a.click();
-          URL.revokeObjectURL(url);
-          return;
-        }
-        if (action === "reset-all") {
-          if (window.confirm("¿Seguro que quieres borrar toda la liga, clubes e historial?")) {
-            state = PitchEngine.resetState();
-            UI.selectedJornada = 0;
-            UI.selectedCopaRound = 0;
-            navigateTo("liga");
-          }
-          return;
-        }
-      }
-
-      const openClubEl = target.closest("[data-open-club]");
-      if (openClubEl) {
-        closeModal();
-        navigateTo("club-profile", { clubId: openClubEl.dataset.openClub });
-      }
-    });
-
-    document.addEventListener("submit", async (e) => {
-      if (e.target.id === "club-form") {
+  function bindDynamicListeners() {
+    const settingsForm = document.getElementById("settingsForm");
+    if (settingsForm) {
+      settingsForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        const form = e.target;
-        const fd = new FormData(form);
-        const clubId = form.dataset.clubId;
-        const fileInput = form.querySelector('input[name="crestFile"]');
-        let crestData = undefined;
-
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-          try {
-            crestData = await readImageAsDataURL(fileInput.files[0], 320);
-          } catch (err) {
-            alert(err.message);
-            return;
-          }
-        }
-
-        const payload = {
-          name: String(fd.get("name") || "").trim(),
-          abbr: String(fd.get("abbr") || "").trim().toUpperCase(),
-          city: String(fd.get("city") || "").trim(),
-          stadium: String(fd.get("stadium") || "").trim() || "Estadio Municipal",
-          capacity: Math.max(3000, parseInt(fd.get("capacity"), 10) || 25000),
-          colorPrimary: fd.get("colorPrimary") || "#0a84ff",
-          colorSecondary: fd.get("colorSecondary") || "#1c1c28",
-          founded: parseInt(fd.get("founded"), 10) || 2027,
-        };
-        if (crestData !== undefined) payload.crest = crestData;
-
-        if (clubId) {
-          PitchEngine.updateClub(state, clubId, payload);
-        } else {
-          payload.inLeague = fd.get("inLeague") !== "false";
-          PitchEngine.createClub(state, payload);
-        }
-
-        PitchEngine.saveState(state);
-        closeModal();
+        const fd = new FormData(settingsForm);
+        state.settings.leagueName = String(fd.get("leagueName") || "Primera División").trim();
+        state.settings.cupName = String(fd.get("cupName") || "Copa Nacional").trim();
+        state.settings.supercupName = String(fd.get("supercupName") || "Supercopa").trim();
+        state.settings.promotionRelegation = Math.max(0, Math.min(6, parseInt(fd.get("promotionRelegation"), 10) || 0));
+        PitchSim.saveState(state);
         render();
-      } else if (e.target.id === "rivalry-form") {
-        e.preventDefault();
-        const form = e.target;
-        const fd = new FormData(form);
-        PitchEngine.addRivalry(state, form.dataset.clubA, fd.get("clubB"), String(fd.get("name") || "").trim());
-        PitchEngine.saveState(state);
-        closeModal();
-        render();
-      }
-    });
+      });
+    }
 
-    document.addEventListener("change", async (e) => {
-      const mediaKey = e.target.dataset && e.target.dataset.mediaUpload;
-      if (mediaKey && e.target.files && e.target.files[0]) {
+    document.querySelectorAll("[data-media-upload]").forEach((input) => {
+      input.addEventListener("change", async (e) => {
+        const key = input.dataset.mediaUpload;
+        const file = e.target.files[0];
+        if (!file) return;
         try {
-          state.media[mediaKey] = await readImageAsDataURL(e.target.files[0], 384);
-          PitchEngine.saveState(state);
+          state.media[key] = await compressImageFile(file, 400);
+          PitchSim.saveState(state);
           render();
         } catch (err) {
           alert(err.message);
         }
-        return;
-      }
+      });
+    });
 
-      if (e.target.id === "import-json-input" && e.target.files && e.target.files[0]) {
+    const importInput = document.getElementById("importDataInput");
+    if (importInput) {
+      importInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onload = (ev) => {
           try {
-            state = PitchEngine.importStateJSON(reader.result);
-            PitchEngine.saveState(state);
-            UI.selectedJornada = getNextUnplayedJornada();
-            UI.selectedCopaRound = getNextUnplayedCopaRound();
-            navigateTo("liga");
+            state = PitchSim.importJSON(ev.target.result);
+            ui.selectedClubId = null;
+            ui.selectedTableRound = null;
+            render(true);
           } catch (err) {
-            alert("Archivo JSON inválido: " + err.message);
+            alert("Archivo JSON inválido.");
           }
         };
-        reader.readAsText(e.target.files[0]);
-      }
-    });
+        reader.readAsText(file);
+      });
+    }
   }
 
   /* ------------------------------------------------------------------------
-     Bootstrap & Diagnostic Guard
+     Global Event Delegation
      ------------------------------------------------------------------------ */
 
-  function showBootError(msg) {
-    const target = document.getElementById("main-content") || document.body;
-    target.innerHTML = `
-      <div class="glass-surface onboarding-card" style="margin:20px 16px;text-align:left">
-        <div class="badge-tag" style="background:rgba(255,69,58,0.25);color:#ff453a">Error de carga</div>
-        <h3 style="margin:10px 0 6px">Falta sincronizar un archivo</h3>
-        <p style="margin:0;font-size:13px;color:var(--text-soft);line-height:1.5">${esc(msg)}</p>
-      </div>
-    `;
-  }
+  document.addEventListener("click", (e) => {
+    const t = e.target;
 
-  function init() {
-    els = {
-      appHeader: document.querySelector(".app-header"),
-      topBarLeft: document.getElementById("top-bar-left"),
-      navBtn: document.getElementById("nav-pill-btn"),
-      navPillIcon: document.getElementById("nav-pill-icon"),
-      navPillLabel: document.getElementById("nav-pill-label"),
-      navBackdrop: document.getElementById("nav-backdrop"),
-      navPopover: document.getElementById("nav-popover"),
-      navIndicator: document.getElementById("nav-glass-indicator"),
-      navList: document.getElementById("nav-popover-list"),
-      headerEmblem: document.getElementById("header-brand-emblem"),
-      headerTitle: document.getElementById("header-title"),
-      headerSubtitle: document.getElementById("header-subtitle"),
-      mainContent: document.getElementById("main-content"),
-      modalOverlay: document.getElementById("modal-overlay"),
-      modalSheet: document.getElementById("modal-sheet"),
-      lightboxOverlay: document.getElementById("lightbox-overlay"),
-      lightboxContent: document.getElementById("lightbox-content"),
-    };
+    // Close Lightbox
+    if (t.closest("[data-close-lightbox]")) {
+      if (t.dataset.closeLightbox === "true" || t.closest("button[data-close-lightbox]")) {
+        closeLightbox();
+        return;
+      }
+    }
 
-    const requiredKeys = Object.keys(els).filter((k) => k !== "appHeader");
-    const missingIds = requiredKeys.filter((k) => !els[k]);
-    if (missingIds.length) {
-      showBootError(`Tu index.html no coincide con app.js (faltan elementos: ${missingIds.join(", ")}).`);
+    // Close Modal (overlay click or close button)
+    if (t.dataset.closeModal === "true" || t.closest("button[data-close-modal]")) {
+      closeModal();
       return;
     }
 
-    if (!window.PitchEngine || typeof window.PitchEngine.loadState !== "function") {
-      showBootError("No se encontró window.PitchEngine. Revisa que engine.js esté actualizado y cargado antes de app.js en index.html.");
+    // Nav Pill toggle
+    if (t.closest("#navPillBtn")) {
+      toggleNav();
+      return;
+    }
+    if (t.id === "navBackdrop") {
+      toggleNav(false);
       return;
     }
 
-    state = PitchEngine.loadState();
-    UI.selectedJornada = getNextUnplayedJornada();
-    UI.selectedCopaRound = getNextUnplayedCopaRound();
-    bindEvents();
-    render();
-  }
+    // Back from club profile
+    if (t.closest("#backFromProfileBtn")) {
+      ui.selectedClubId = null;
+      ui.lastNavDir = "left";
+      render(true);
+      return;
+    }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+    // Nav menu switch
+    const navBtn = t.closest("[data-nav-view]");
+    if (navBtn) {
+      ui.view = navBtn.dataset.navView;
+      ui.selectedClubId = null;
+      ui.lastNavDir = "right";
+      toggleNav(false);
+      render(true);
+      return;
+    }
+
+    // Sub-tabs
+    const subBtn = t.closest("[data-subtab]");
+    if (subBtn) {
+      const [section, tab] = subBtn
