@@ -21,22 +21,49 @@
   let state = null;
   let els = {};
 
+  /* ------------------------------------------------------------------------
+     Minimalist SVG Icon Set (Zero Emojis)
+     ------------------------------------------------------------------------ */
+
+  const ICONS = {
+    liga: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="12 7.5 16 10.4 14.5 15 9.5 15 8 10.4 12 7.5"/><path d="M12 3v4.5M20.5 9.2L16 10.4M17.4 19.2L14.5 15M6.6 19.2L9.5 15M3.5 9.2L8 10.4"/></svg>`,
+    copa: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v.5A4 4 0 0 0 7 12"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5v.5a4 4 0 0 1-4 4"/></svg>`,
+    supercopa: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2.8 14.7 8.4 20.9 9.3 16.4 13.7 17.5 19.8 12 16.9 6.5 19.8 7.6 13.7 3.1 9.3 9.3 8.4 12 2.8"/></svg>`,
+    trophy: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v.5A4 4 0 0 0 7 12"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5v.5a4 4 0 0 1-4 4"/></svg>`,
+    clubs: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6l7-3z"/></svg>`,
+    settings: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    stadium: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="9" ry="3.5"/><path d="M3 8v8c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V8"/><path d="M7.5 11.2v7.6M16.5 11.2v7.6"/></svg>`,
+    pin: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg>`,
+    rivalry: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.2 3 5.5 5.4 5.5 10a5.5 5.5 0 1 1-11 0c0-2.5 1.2-4.6 2.5-6.2.2 1.8 1.3 2.7 2.4 2.7-.2-2.2.1-4.3.6-6.5z"/></svg>`,
+    play: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.2v13.6L18.6 12 7 5.2z"/></svg>`,
+    edit: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"/></svg>`,
+    download: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>`,
+    upload: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19h14"/></svg>`,
+    trash: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`,
+    plus: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+    close: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+    check: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+    chevronLeft: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>`,
+    chevronRight: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`,
+    bolt: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 11.5 14 10.5 22 20 10 12.5 10 13 2"/></svg>`,
+  };
+
   const NAV_ITEMS = [
-    { id: "liga", label: "Liga", mediaKey: "ligaLogo", fallbackIcon: "⚽" },
-    { id: "copa", label: "Copa", mediaKey: "copaLogo", fallbackIcon: "🏆" },
-    { id: "supercopa", label: "Supercopa", mediaKey: "supercopaLogo", fallbackIcon: "✨" },
+    { id: "liga", label: "Liga", mediaKey: "ligaLogo", fallbackIcon: ICONS.liga },
+    { id: "copa", label: "Copa", mediaKey: "copaLogo", fallbackIcon: ICONS.copa },
+    { id: "supercopa", label: "Supercopa", mediaKey: "supercopaLogo", fallbackIcon: ICONS.supercopa },
     { divider: true },
-    { id: "clubs", label: "Clubes", mediaKey: null, fallbackIcon: "🛡️" },
-    { id: "ajustes", label: "Ajustes", mediaKey: null, fallbackIcon: "⚙️" },
+    { id: "clubs", label: "Clubes", mediaKey: null, fallbackIcon: ICONS.clubs },
+    { id: "ajustes", label: "Ajustes", mediaKey: null, fallbackIcon: ICONS.settings },
   ];
 
   const MEDIA_SLOTS = [
-    { key: "ligaLogo", title: "Logo Liga", fallback: "⚽" },
-    { key: "ligaTrophy", title: "Trofeo Liga", fallback: "🏆" },
-    { key: "copaLogo", title: "Logo Copa", fallback: "🏅" },
-    { key: "copaTrophy", title: "Trofeo Copa", fallback: "🏆" },
-    { key: "supercopaLogo", title: "Logo Supercopa", fallback: "✨" },
-    { key: "supercopaTrophy", title: "Trofeo Supercopa", fallback: "🏆" },
+    { key: "ligaLogo", title: "Logo Liga", fallback: ICONS.liga },
+    { key: "ligaTrophy", title: "Trofeo Liga", fallback: ICONS.trophy },
+    { key: "copaLogo", title: "Logo Copa", fallback: ICONS.copa },
+    { key: "copaTrophy", title: "Trofeo Copa", fallback: ICONS.trophy },
+    { key: "supercopaLogo", title: "Logo Supercopa", fallback: ICONS.supercopa },
+    { key: "supercopaTrophy", title: "Trofeo Supercopa", fallback: ICONS.trophy },
   ];
 
   /* ------------------------------------------------------------------------
@@ -102,7 +129,12 @@
     const sz = size || "md";
     const cls = extraClass ? ` ${extraClass}` : "";
     if (!club) {
-      return `<div class="club-badge ${sz}${cls}" style="background:rgba(255,255,255,0.1)"><span>?</span></div>`;
+      return `
+        <div class="club-badge ${sz}${cls}" style="background:rgba(255,255,255,0.08)">
+          <span class="crest-glass-sheen" aria-hidden="true"></span>
+          <span class="club-badge-mono">?</span>
+        </div>
+      `;
     }
     const c1 = club.colorPrimary || "#0a84ff";
     const c2 = club.colorSecondary || "#1c1c24";
@@ -111,39 +143,50 @@
 
     if (club.crest) {
       return `
-        <div class="club-badge ${sz} has-crest${cls}" ${attrs}>
-          <span class="crest-tint-layer" style="background:${grad}"></span>
+        <div class="club-badge ${sz} has-crest glass-crest${cls}" ${attrs}>
+          <span class="crest-tint-layer" style="background:${grad}" aria-hidden="true"></span>
+          <span class="crest-glass-sheen" aria-hidden="true"></span>
           <img src="${club.crest}" alt="${esc(club.name)}">
         </div>
       `;
     }
 
-    const fontSize = sz === "xs" ? "9px" : sz === "sm" ? "11px" : sz === "lg" ? "26px" : "14px";
+    const fontSize = sz === "xs" ? "9px" : sz === "sm" ? "11px" : sz === "lg" ? "28px" : "14px";
     return `
-      <div class="club-badge ${sz}${cls}" style="background:${grad}" ${attrs}>
-        <span style="position:relative;z-index:2;font-weight:850;font-size:${fontSize};letter-spacing:0.03em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.55)">${esc(club.abbr || club.name.slice(0, 3).toUpperCase())}</span>
+      <div class="club-badge ${sz} glass-crest${cls}" style="background:${grad}" ${attrs}>
+        <span class="crest-glass-sheen" aria-hidden="true"></span>
+        <span class="club-badge-mono" style="font-size:${fontSize}">${esc(club.abbr || club.name.slice(0, 3).toUpperCase())}</span>
       </div>
     `;
   }
 
-  function renderMediaBadge(mediaKey, fallbackIcon, size, label) {
+  function renderMediaBadge(mediaKey, fallbackSvg, size, label) {
     const src = state && state.media ? state.media[mediaKey] : null;
     const sz = size || "md";
-    const clickAttrs = `data-lightbox-media="${esc(mediaKey)}" data-lightbox-title="${esc(label || "")}" data-lightbox-fallback="${esc(fallbackIcon)}"`;
+    const clickAttrs = `data-lightbox-media="${esc(mediaKey)}" data-lightbox-title="${esc(label || "")}"`;
     if (src) {
       return `
-        <div class="club-badge ${sz} has-crest tappable" ${clickAttrs}>
-          <span class="crest-tint-layer" style="background:linear-gradient(135deg, rgba(10,132,255,0.45), rgba(191,90,242,0.35))"></span>
+        <div class="club-badge ${sz} has-crest glass-crest tappable" ${clickAttrs}>
+          <span class="crest-tint-layer" style="background:linear-gradient(135deg, rgba(10,132,255,0.45), rgba(191,90,242,0.35))" aria-hidden="true"></span>
+          <span class="crest-glass-sheen" aria-hidden="true"></span>
           <img src="${src}" alt="${esc(label || "")}">
         </div>
       `;
     }
-    const fontSize = sz === "sm" ? "16px" : sz === "lg" ? "36px" : "20px";
     return `
-      <div class="club-badge ${sz} tappable" style="background:linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))" ${clickAttrs}>
-        <span style="position:relative;z-index:2;font-size:${fontSize}">${fallbackIcon}</span>
+      <div class="club-badge ${sz} glass-crest tappable" style="background:linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))" ${clickAttrs}>
+        <span class="crest-glass-sheen" aria-hidden="true"></span>
+        <span class="badge-svg-wrap">${fallbackSvg}</span>
       </div>
     `;
+  }
+
+  function renderTrophyVisual(mediaKey, className) {
+    const src = state && state.media ? state.media[mediaKey] : null;
+    if (src) {
+      return `<img class="${className}" src="${src}" alt="">`;
+    }
+    return `<span class="${className} trophy-svg-fallback">${ICONS.trophy}</span>`;
   }
 
   function renderStars(starsVal) {
@@ -184,6 +227,11 @@
       if (rounds[i].matches.some((m) => !m.played)) return i;
     }
     return Math.max(0, rounds.length - 1);
+  }
+
+  function getMediaSlotFallback(key) {
+    const found = MEDIA_SLOTS.find((s) => s.key === key);
+    return found ? found.fallback : ICONS.trophy;
   }
 
   /* ------------------------------------------------------------------------
@@ -239,19 +287,17 @@
 
     if (UI.view === "club-profile") {
       els.topBarLeft.innerHTML = `
-        <button class="glass-pill sm" data-action="go-back">‹ Volver</button>
+        <button class="glass-pill sm" data-action="go-back">${ICONS.chevronLeft} Volver</button>
       `;
     } else {
       els.topBarLeft.innerHTML = `
-        <span style="font-size:12px;font-weight:750;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-dim)">
-          Temp. ${state.seasonNumber}
-        </span>
+        <span class="season-kicker">Temp. ${state.seasonNumber}</span>
       `;
     }
 
     const pillMedia = currentNav.mediaKey && state.media[currentNav.mediaKey];
     els.navPillIcon.innerHTML = pillMedia
-      ? `<img src="${pillMedia}" alt="">`
+      ? `<img src="${pillMedia}" alt="${esc(currentNav.label)}">`
       : currentNav.fallbackIcon;
     els.navPillLabel.textContent = currentNav.label;
 
@@ -262,10 +308,12 @@
       return `
         <button class="nav-menu-item ${isActive ? "active" : ""}" data-nav="${item.id}">
           <span class="nav-menu-item-left">
-            <span class="nav-menu-icon">${mediaSrc ? `<img src="${mediaSrc}" alt="">` : item.fallbackIcon}</span>
+            <span class="nav-menu-icon ${mediaSrc ? "has-img" : ""}">
+              ${mediaSrc ? `<img src="${mediaSrc}" alt="${esc(item.label)}">` : item.fallbackIcon}
+            </span>
             <span class="nav-menu-name">${esc(item.label)}</span>
           </span>
-          <span class="nav-menu-check">✓</span>
+          <span class="nav-menu-check">${ICONS.check}</span>
         </button>
       `;
     }).join("");
@@ -278,30 +326,42 @@
       title = state.meta.ligaName || "Liga Nacional";
       const activeCount = state.clubs.filter((c) => c.inLeague).length;
       subtitle = `Temporada ${state.seasonNumber} · ${activeCount} clubes`;
-      emblemHtml = renderMediaBadge("ligaLogo", "⚽", "md", title);
+      emblemHtml = renderMediaBadge("ligaLogo", ICONS.liga, "md", title);
     } else if (UI.view === "copa") {
       title = state.meta.copaName || "Copa Nacional";
       subtitle = `Eliminación directa · Temporada ${state.seasonNumber}`;
-      emblemHtml = renderMediaBadge("copaLogo", "🏆", "md", title);
+      emblemHtml = renderMediaBadge("copaLogo", ICONS.copa, "md", title);
     } else if (UI.view === "supercopa") {
       title = state.meta.supercopaName || "Supercopa";
       subtitle = `Campeón de Liga vs Campeón de Copa`;
-      emblemHtml = renderMediaBadge("supercopaLogo", "✨", "md", title);
+      emblemHtml = renderMediaBadge("supercopaLogo", ICONS.supercopa, "md", title);
     } else if (UI.view === "clubs") {
       title = "Clubes";
       const inL = state.clubs.filter((c) => c.inLeague).length;
       const inB = state.clubs.length - inL;
       subtitle = `${inL} en Liga · ${inB} en Banco`;
-      emblemHtml = `<div class="club-badge md" style="background:linear-gradient(135deg,#0a84ff,#5e5ce6)"><span style="position:relative;z-index:2;font-size:20px">🛡️</span></div>`;
+      emblemHtml = `
+        <div class="club-badge md glass-crest" style="background:linear-gradient(135deg,#0a84ff,#5e5ce6)">
+          <span class="crest-glass-sheen" aria-hidden="true"></span>
+          <span class="badge-svg-wrap">${ICONS.clubs}</span>
+        </div>
+      `;
     } else if (UI.view === "club-profile") {
       const club = PitchEngine.getClubById(state, UI.selectedClubId);
       title = club ? club.name : "Perfil del Club";
-      subtitle = club ? `${club.stadium || "Estadio"} · ${club.inLeague ? "Primera División" : "Banco de Clubes"}` : "";
+      subtitle = club
+        ? `${club.city ? `${club.city} · ` : ""}${club.stadium || "Estadio"}`
+        : "";
       emblemHtml = renderClubBadge(club, "md", club ? `data-lightbox-club="${club.id}"` : "", club ? "tappable" : "");
     } else if (UI.view === "ajustes") {
       title = "Ajustes";
       subtitle = "Identidad visual, respaldos y datos";
-      emblemHtml = `<div class="club-badge md" style="background:linear-gradient(135deg,#636366,#2c2c2e)"><span style="position:relative;z-index:2;font-size:20px">⚙️</span></div>`;
+      emblemHtml = `
+        <div class="club-badge md glass-crest" style="background:linear-gradient(135deg,#636366,#2c2c2e)">
+          <span class="crest-glass-sheen" aria-hidden="true"></span>
+          <span class="badge-svg-wrap">${ICONS.settings}</span>
+        </div>
+      `;
     }
 
     els.headerEmblem.innerHTML = emblemHtml;
@@ -339,9 +399,10 @@
       ? `${match.homeGoals} - ${match.awayGoals}`
       : "vs";
 
-    const stadiumText = match.neutralVenue
-      ? "🏟️ Estadio Neutral"
-      : `🏟️ ${home && home.stadium ? home.stadium : "Estadio Local"}`;
+    const homeVenue = home
+      ? `${home.stadium || "Estadio Local"}${home.city ? ` · ${home.city}` : ""}`
+      : "Estadio Local";
+    const stadiumText = match.neutralVenue ? "Estadio Neutral" : homeVenue;
 
     const h2hSummary = h2h && h2h.total > 0
       ? `H2H: ${home.abbr} ${h2h.winsA} · ${h2h.draws}E · ${h2h.winsB} ${away.abbr}`
@@ -349,9 +410,9 @@
 
     return `
       <div class="match-card ${rivalry ? "rivalry-card" : ""}" style="${bgStyle}" data-action="open-h2h" data-comp="${competition}" data-match-id="${esc(match.id)}">
-        ${rivalry ? `<div class="rivalry-banner">🔥 ${esc(rivalry.name)}</div>` : ""}
+        ${rivalry ? `<div class="rivalry-banner">${ICONS.rivalry}<span>${esc(rivalry.name)}</span></div>` : ""}
         <div class="match-meta-top">
-          <span class="match-stadium-chip">${esc(stadiumText)}</span>
+          <span class="match-stadium-chip">${ICONS.stadium}<span>${esc(stadiumText)}</span></span>
           <span>${esc(match.label || "")}</span>
         </div>
         <div class="match-grid">
@@ -373,7 +434,7 @@
         ${home && away ? `
           <div class="match-h2h-strip">
             <span>${esc(h2hSummary)}</span>
-            <span class="match-h2h-cta">Ver previa ›</span>
+            <span class="match-h2h-cta">Ver previa ${ICONS.chevronRight}</span>
           </div>
         ` : ""}
       </div>
@@ -399,8 +460,8 @@
           </p>
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button class="glass-pill primary" data-action="open-club-form">+ Crear Club</button>
-            <button class="glass-pill" data-action="seed-demo">⚡ Cargar Liga Demo (12 clubes)</button>
+            <button class="glass-pill primary" data-action="open-club-form">${ICONS.plus} Crear Club</button>
+            <button class="glass-pill" data-action="seed-demo">${ICONS.bolt} Cargar Liga Demo (12 clubes)</button>
           </div>
         </div>
       `;
@@ -415,7 +476,7 @@
             Se generará el calendario completo de Liga (ida y vuelta), el cuadro de Copa y la Supercopa.
           </p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button class="glass-pill primary" data-action="start-season">🚀 Iniciar Temporada ${state.seasonNumber}</button>
+            <button class="glass-pill primary" data-action="start-season">${ICONS.play} Iniciar Temporada ${state.seasonNumber}</button>
             <button class="glass-pill" data-nav="clubs">Gestionar Clubes</button>
           </div>
         </div>
@@ -456,13 +517,13 @@
 
     let actionBtnHtml = "";
     if (seasonComplete) {
-      actionBtnHtml = `<button class="glass-pill primary" data-action="finalize-season">🏆 Cerrar Temporada ${state.seasonNumber}</button>`;
+      actionBtnHtml = `<button class="glass-pill primary" data-action="finalize-season">${ICONS.trophy} Cerrar Temporada ${state.seasonNumber}</button>`;
     } else if (pendingInRound > 0) {
-      actionBtnHtml = `<button class="glass-pill primary" data-action="sim-jornada" data-round="${UI.selectedJornada}">▶ Simular J${UI.selectedJornada + 1}</button>`;
+      actionBtnHtml = `<button class="glass-pill primary" data-action="sim-jornada" data-round="${UI.selectedJornada}">${ICONS.play} Simular J${UI.selectedJornada + 1}</button>`;
     } else {
       const nextIdx = getNextUnplayedJornada();
       if (rounds[nextIdx] && rounds[nextIdx].some((m) => !m.played)) {
-        actionBtnHtml = `<button class="glass-pill" data-action="select-jornada" data-round="${nextIdx}">Ir a J${nextIdx + 1} ›</button>`;
+        actionBtnHtml = `<button class="glass-pill" data-action="select-jornada" data-round="${nextIdx}">Ir a J${nextIdx + 1} ${ICONS.chevronRight}</button>`;
       } else {
         actionBtnHtml = `<span class="badge-tag">Liga completada</span>`;
       }
@@ -479,7 +540,7 @@
       <div class="pill-nav-row">
         ${rounds.map((r, idx) => {
           const done = r.every((m) => m.played);
-          return `<button class="pill-nav-btn ${idx === UI.selectedJornada ? "active" : ""}" data-action="select-jornada" data-round="${idx}">J${idx + 1}${done ? " ✓" : ""}</button>`;
+          return `<button class="pill-nav-btn ${idx === UI.selectedJornada ? "active" : ""} ${done ? "done" : ""}" data-action="select-jornada" data-round="${idx}">J${idx + 1}</button>`;
         }).join("")}
       </div>
       <div class="match-list">
@@ -574,6 +635,14 @@
 
         const round = rounds[UI.selectedCopaRound];
         const pending = round.matches.filter((m) => !m.played && m.homeId && m.awayId).length;
+        const seasonComplete = PitchEngine.isSeasonComplete(state);
+
+        let rightCtrl = `<span class="badge-tag gold">Completada</span>`;
+        if (seasonComplete) {
+          rightCtrl = `<button class="glass-pill primary" data-action="finalize-season">${ICONS.trophy} Cerrar Temporada ${state.seasonNumber}</button>`;
+        } else if (pending > 0) {
+          rightCtrl = `<button class="glass-pill primary" data-action="sim-copa-round" data-round="${UI.selectedCopaRound}">${ICONS.play} Simular Ronda</button>`;
+        }
 
         bodyHtml = `
           <div class="glass-surface action-bar">
@@ -581,10 +650,7 @@
               <strong>${esc(round.name)}</strong>
               ${pending > 0 ? `${pending} cruce(s) pendiente(s)` : "Ronda finalizada"}
             </div>
-            ${pending > 0
-              ? `<button class="glass-pill primary" data-action="sim-copa-round" data-round="${UI.selectedCopaRound}">▶ Simular Ronda</button>`
-              : `<span class="badge-tag gold">Completada</span>`
-            }
+            ${rightCtrl}
           </div>
           <div class="pill-nav-row">
             ${rounds.map((r, idx) => `<button class="pill-nav-btn ${idx === UI.selectedCopaRound ? "active" : ""}" data-action="select-copa-round" data-round="${idx}">${esc(r.name)}</button>`).join("")}
@@ -629,16 +695,21 @@
           </div>
         `;
       } else {
+        const seasonComplete = PitchEngine.isSeasonComplete(state);
+        let rightCtrl = `<span class="badge-tag gold">Disputada</span>`;
+        if (!match.played) {
+          rightCtrl = `<button class="glass-pill primary" data-action="sim-match" data-comp="supercopa" data-match-id="${esc(match.id)}">${ICONS.play} Jugar Final</button>`;
+        } else if (seasonComplete) {
+          rightCtrl = `<button class="glass-pill primary" data-action="finalize-season">${ICONS.trophy} Cerrar Temporada ${state.seasonNumber}</button>`;
+        }
+
         bodyHtml = `
           <div class="glass-surface action-bar">
             <div class="action-meta">
               <strong>Final · Temporada ${state.seasonNumber}</strong>
               Partido único en estadio neutral
             </div>
-            ${!match.played
-              ? `<button class="glass-pill primary" data-action="sim-match" data-comp="supercopa" data-match-id="${esc(match.id)}">▶ Jugar Final</button>`
-              : `<span class="badge-tag gold">Disputada</span>`
-            }
+            ${rightCtrl}
           </div>
           <div class="match-list">
             ${renderMatchCard(match, "supercopa")}
@@ -664,7 +735,6 @@
   function renderPalmaresSection(comp) {
     const data = PitchEngine.getPalmares(state, comp);
     const trophyKey = comp === "liga" ? "ligaTrophy" : comp === "copa" ? "copaTrophy" : "supercopaTrophy";
-    const trophySrc = state.media[trophyKey];
 
     if (!data.ranking.length) {
       return `
@@ -694,7 +764,7 @@
               <div class="palmares-counts">
                 ${!runnerOnly ? `
                   <div class="palmares-titles-box">
-                    ${trophySrc ? `<img class="palmares-trophy-mini" src="${trophySrc}" alt="">` : `<span style="font-size:17px">🏆</span>`}
+                    ${renderTrophyVisual(trophyKey, "palmares-trophy-mini")}
                     <span class="palmares-titles-num">${row.titles}</span>
                   </div>
                 ` : ""}
@@ -748,7 +818,7 @@
               ${esc(c.name)}
               <span class="badge-tag ${c.inLeague ? "" : "bank"}">${c.inLeague ? "Liga" : "Banco"}</span>
             </strong>
-            <span>${esc(c.abbr)} · ${esc(c.stadium || "Sin estadio")} (${formatNumber(c.capacity)})</span>
+            <span>${esc(c.abbr)}${c.city ? ` · ${esc(c.city)}` : ""} · ${esc(c.stadium || "Sin estadio")} (${formatNumber(c.capacity)})</span>
           </div>
         </div>
         <div class="club-row-right">
@@ -764,7 +834,7 @@
           <strong>Directorio de Clubes</strong>
           ${active.length} en Liga · ${bank.length} en Banco
         </div>
-        <button class="glass-pill primary" data-action="open-club-form">+ Nuevo</button>
+        <button class="glass-pill primary" data-action="open-club-form">${ICONS.plus} Nuevo</button>
       </div>
 
       <div class="section-label">Primera División (${active.length})</div>
@@ -785,19 +855,20 @@
     const streak = c.expansionStreak || 0;
     const canSwap = !state.season || !state.season.started;
 
-    const trophyImg = (key) => state.media[key]
-      ? `<img class="trophy-icon-sm" src="${state.media[key]}" alt="">`
-      : "🏆";
+    const c1 = c.colorPrimary || "#0a84ff";
+    const c2 = c.colorSecondary || "#1c1c28";
 
     return `
-      <div class="glass-surface profile-hero" style="background:linear-gradient(160deg, ${hexToRgba(c.colorPrimary, 0.28)} 0%, rgba(22,22,28,0.82) 70%)">
-        <div class="tappable" data-lightbox-club="${c.id}">
+      <div class="glass-surface profile-hero" style="background:linear-gradient(160deg, ${hexToRgba(c1, 0.28)} 0%, rgba(18,20,28,0.84) 72%)">
+        <div class="profile-crest-stage tappable" data-lightbox-club="${c.id}" style="--club-c1:${c1};--club-c2:${c2}">
+          <span class="crest-stage-glow" aria-hidden="true"></span>
           ${renderClubBadge(c, "lg")}
         </div>
         <div class="profile-badge-hint">Toca el escudo para verlo en cristal</div>
         <h2>${esc(c.name)}</h2>
         <div class="profile-meta-pill">
           <span>${esc(c.abbr)}</span>
+          ${c.city ? `<span>·</span><span>${esc(c.city)}</span>` : ""}
           <span>·</span>
           <span>${c.inLeague ? "Primera División" : "Banco de Clubes"}</span>
         </div>
@@ -805,8 +876,8 @@
           Fundado en ${esc(c.founded || "2027")} · ${esc(c.stadium || "Estadio Municipal")} (${formatNumber(c.capacity)})
         </div>
         <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center">
-          <button class="glass-pill sm" data-action="open-club-form" data-club-id="${c.id}">✏️ Editar</button>
-          <button class="glass-pill sm" data-action="open-rivalry-form" data-club-id="${c.id}">🔥 Rivalidad</button>
+          <button class="glass-pill sm" data-action="open-club-form" data-club-id="${c.id}">${ICONS.edit} Editar</button>
+          <button class="glass-pill sm" data-action="open-rivalry-form" data-club-id="${c.id}">${ICONS.rivalry} Rivalidad</button>
           ${canSwap ? `<button class="glass-pill sm" data-action="toggle-division" data-club-id="${c.id}">${c.inLeague ? "Mover a Banco" : "Subir a Liga"}</button>` : ""}
         </div>
       </div>
@@ -818,21 +889,21 @@
         </div>
         <div class="rating-stars-col">
           ${renderStars(stars)}
-          <span class="rating-stars-text">${stars.toFixed(1)} ★</span>
+          <span class="rating-stars-text">${stars.toFixed(1)} / 5.0</span>
         </div>
       </div>
 
       <div class="stats-grid-3">
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${trophyImg("ligaTrophy")} Liga</div>
+          <div class="stat-card-title">${renderTrophyVisual("ligaTrophy", "trophy-icon-sm")} Liga</div>
           <div class="stat-card-value">${stats.titles.liga}</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${trophyImg("copaTrophy")} Copa</div>
+          <div class="stat-card-title">${renderTrophyVisual("copaTrophy", "trophy-icon-sm")} Copa</div>
           <div class="stat-card-value">${stats.titles.copa}</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${trophyImg("supercopaTrophy")} Super</div>
+          <div class="stat-card-title">${renderTrophyVisual("supercopaTrophy", "trophy-icon-sm")} Super</div>
           <div class="stat-card-value">${stats.titles.supercopa}</div>
         </div>
       </div>
@@ -852,9 +923,11 @@
 
       <div class="glass-surface stat-wide">
         <div>
-          <div class="stat-card-title">🏟️ ${esc(c.stadium || "Estadio")}</div>
+          <div class="stat-card-title">${ICONS.stadium} ${esc(c.stadium || "Estadio")}</div>
           <div style="font-size:15px;font-weight:800;margin-top:3px">${formatNumber(c.capacity)} espectadores</div>
-          <div class="stat-card-sub">Racha Top-4 para ampliación (${streak}/5 temp.)</div>
+          <div class="stat-card-sub">
+            ${c.city ? `${esc(c.city)} · ` : ""}Racha Top-4 para ampliación (${streak}/5 temp.)
+          </div>
         </div>
         <div class="streak-dots">
           ${[0, 1, 2, 3, 4].map((i) => `<span class="streak-dot ${i < streak ? "filled" : ""}"></span>`).join("")}
@@ -887,7 +960,7 @@
                   <div style="font-size:11.5px;color:var(--text-dim)">vs ${esc(other ? other.name : "Rival")}</div>
                 </div>
               </div>
-              <button class="glass-pill sm danger" data-action="remove-rivalry" data-rivalry-id="${esc(rv.id)}">✕</button>
+              <button class="glass-pill sm danger" data-action="remove-rivalry" data-rivalry-id="${esc(rv.id)}" aria-label="Eliminar rivalidad">${ICONS.close}</button>
             </div>
           `;
         }).join("")}
@@ -943,8 +1016,9 @@
           const src = state.media[slot.key];
           return `
             <div class="glass-surface media-slot-card">
-              <div class="media-preview-box tappable" data-lightbox-media="${slot.key}" data-lightbox-title="${esc(slot.title)}" data-lightbox-fallback="${slot.fallback}">
-                ${src ? `<img src="${src}" alt="${esc(slot.title)}">` : `<span style="font-size:28px">${slot.fallback}</span>`}
+              <div class="media-preview-box glass-crest tappable" data-lightbox-media="${slot.key}" data-lightbox-title="${esc(slot.title)}">
+                <span class="crest-glass-sheen" aria-hidden="true"></span>
+                ${src ? `<img src="${src}" alt="${esc(slot.title)}">` : `<span class="media-svg-fallback">${slot.fallback}</span>`}
               </div>
               <div class="media-slot-title">${esc(slot.title)}</div>
               <div class="media-slot-actions">
@@ -952,7 +1026,7 @@
                   Subir
                   <input type="file" accept="image/*" data-media-upload="${slot.key}" style="display:none">
                 </label>
-                ${src ? `<button class="glass-pill sm danger" data-action="clear-media" data-media-key="${slot.key}">✕</button>` : ""}
+                ${src ? `<button class="glass-pill sm danger" data-action="clear-media" data-media-key="${slot.key}" aria-label="Quitar imagen">${ICONS.close}</button>` : ""}
               </div>
             </div>
           `;
@@ -978,18 +1052,18 @@
 
       <div class="section-label">Respaldo y Reinicio</div>
       <div class="glass-surface" style="padding:14px;display:flex;flex-wrap:wrap;gap:8px">
-        <button class="glass-pill" data-action="export-json">⬇ Exportar JSON</button>
+        <button class="glass-pill" data-action="export-json">${ICONS.download} Exportar JSON</button>
         <label class="glass-pill" style="cursor:pointer">
-          ⬆ Importar JSON
+          ${ICONS.upload} Importar JSON
           <input type="file" accept="application/json" id="import-json-input" style="display:none">
         </label>
-        <button class="glass-pill danger" data-action="reset-all">🗑 Reiniciar Todo</button>
+        <button class="glass-pill danger" data-action="reset-all">${ICONS.trash} Reiniciar Todo</button>
       </div>
     `;
   }
 
   /* ------------------------------------------------------------------------
-     Modals (H2H, Club Form, Rivalry Form) & Lightbox
+     Modals (H2H, Club Form, Rivalry Form) & Liquid Glass Lightbox
      ------------------------------------------------------------------------ */
 
   function openModal(html) {
@@ -1020,8 +1094,10 @@
 
     openModal(`
       <div class="modal-header">
-        <h3>${rivalry ? `🔥 ${esc(rivalry.name)}` : "Cara a Cara (H2H)"}</h3>
-        <button class="glass-pill sm" data-action="close-modal">✕</button>
+        <h3 style="display:flex;align-items:center;gap:7px">
+          ${rivalry ? `${ICONS.rivalry}<span>${esc(rivalry.name)}</span>` : "Cara a Cara (H2H)"}
+        </h3>
+        <button class="glass-pill sm" data-action="close-modal" aria-label="Cerrar">${ICONS.close}</button>
       </div>
 
       <div class="h2h-hero" style="background:${heroBg}">
@@ -1042,7 +1118,7 @@
 
       ${!match.played ? `
         <div style="text-align:center;margin-bottom:14px">
-          <button class="glass-pill primary" data-action="sim-match-modal" data-comp="${comp}" data-match-id="${esc(match.id)}">⚽ Simular Partido Ahora</button>
+          <button class="glass-pill primary" data-action="sim-match-modal" data-comp="${comp}" data-match-id="${esc(match.id)}">${ICONS.play} Simular Partido Ahora</button>
         </div>
       ` : ""}
 
@@ -1095,7 +1171,7 @@
     openModal(`
       <div class="modal-header">
         <h3>${isEdit ? "Editar Club" : "Crear Nuevo Club"}</h3>
-        <button class="glass-pill sm" data-action="close-modal">✕</button>
+        <button class="glass-pill sm" data-action="close-modal" aria-label="Cerrar">${ICONS.close}</button>
       </div>
       <form id="club-form" data-club-id="${isEdit ? existing.id : ""}">
         <div class="form-row">
@@ -1107,6 +1183,11 @@
             <label>Siglas (3-4 letras)</label>
             <input class="form-input" name="abbr" required maxlength="4" value="${esc(existing ? existing.abbr : "")}" placeholder="ATN">
           </div>
+        </div>
+
+        <div class="form-group">
+          <label>Ciudad</label>
+          <input class="form-input" name="city" required maxlength="34" value="${esc(existing ? existing.city || "" : "")}" placeholder="Ej. Monterrey">
         </div>
 
         <div class="form-row">
@@ -1151,6 +1232,7 @@
               </select>
             </div>
           </div>
+          <div class="form-hint">Valoración inicial fija: <strong>50 OVR</strong> (evoluciona con los resultados).</div>
         ` : `
           <div class="form-group">
             <label>Año de Fundación</label>
@@ -1180,7 +1262,7 @@
     openModal(`
       <div class="modal-header">
         <h3>Nueva Rivalidad</h3>
-        <button class="glass-pill sm" data-action="close-modal">✕</button>
+        <button class="glass-pill sm" data-action="close-modal" aria-label="Cerrar">${ICONS.close}</button>
       </div>
       <form id="rivalry-form" data-club-a="${club.id}">
         <div class="form-group">
@@ -1201,15 +1283,29 @@
     `);
   }
 
-  function openLightbox({ title, subtitle, imgSrc, fallbackText, c1, c2 }) {
-    const grad = `linear-gradient(135deg, ${c1 || "#0a84ff"}, ${c2 || "#1c1c28"})`;
+  function openLightbox({ title, subtitle, imgSrc, fallbackSvg, fallbackText, c1, c2 }) {
+    const primary = c1 || "#0a84ff";
+    const secondary = c2 || "#1c1c28";
+
+    let innerVisual = "";
+    if (imgSrc) {
+      innerVisual = `<img src="${imgSrc}" alt="${esc(title)}">`;
+    } else if (fallbackSvg) {
+      innerVisual = `<span class="lightbox-svg-fallback">${fallbackSvg}</span>`;
+    } else {
+      innerVisual = `<span class="lightbox-mono-fallback">${esc(fallbackText || "")}</span>`;
+    }
+
     els.lightboxContent.innerHTML = `
-      <div class="lightbox-glass-slab ${imgSrc ? "" : "no-crest"}">
-        <span class="slab-color-refract" style="background:${grad}"></span>
-        ${imgSrc
-          ? `<img src="${imgSrc}" alt="${esc(title)}">`
-          : `<span style="position:relative;z-index:2;font-size:64px;font-weight:850;color:#fff;text-shadow:0 6px 18px rgba(0,0,0,0.55)">${esc(fallbackText || "")}</span>`
-        }
+      <div class="lightbox-slab-wrap" style="--slab-c1:${primary};--slab-c2:${secondary}">
+        <span class="lightbox-ambient-halo" aria-hidden="true"></span>
+        <div class="lightbox-glass-slab ${imgSrc ? "has-img" : "no-crest"}">
+          <span class="slab-color-refract" aria-hidden="true"></span>
+          <span class="slab-frost-layer" aria-hidden="true"></span>
+          <span class="slab-glass-sheen" aria-hidden="true"></span>
+          <span class="slab-glass-rim" aria-hidden="true"></span>
+          ${innerVisual}
+        </div>
       </div>
       <h3 class="lightbox-title">${esc(title || "")}</h3>
       <p class="lightbox-sub">${esc(subtitle || "")}</p>
@@ -1296,9 +1392,10 @@
         e.stopPropagation();
         const club = PitchEngine.getClubById(state, lbClub.dataset.lightboxClub);
         if (club) {
+          const parts = [club.abbr, club.city, club.stadium || "Estadio"].filter(Boolean);
           openLightbox({
             title: club.name,
-            subtitle: `${club.abbr} · ${club.stadium || "Estadio"}`,
+            subtitle: parts.join(" · "),
             imgSrc: club.crest,
             fallbackText: club.abbr,
             c1: club.colorPrimary,
@@ -1316,7 +1413,7 @@
           title: lbMedia.dataset.lightboxTitle || "Insignia",
           subtitle: "PitchSim · Liquid Glass",
           imgSrc: state.media[key],
-          fallbackText: lbMedia.dataset.lightboxFallback || "🏆",
+          fallbackSvg: getMediaSlotFallback(key),
           c1: "#0a84ff",
           c2: "#bf5af2",
         });
@@ -1505,6 +1602,7 @@
         const payload = {
           name: String(fd.get("name") || "").trim(),
           abbr: String(fd.get("abbr") || "").trim().toUpperCase(),
+          city: String(fd.get("city") || "").trim(),
           stadium: String(fd.get("stadium") || "").trim() || "Estadio Municipal",
           capacity: Math.max(3000, parseInt(fd.get("capacity"), 10) || 25000),
           colorPrimary: fd.get("colorPrimary") || "#0a84ff",
