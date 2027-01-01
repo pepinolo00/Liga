@@ -1,1320 +1,1641 @@
-(() => {
-  let state = null;
-  let currentTab = "jornada";
-  let prevTabIndex = 0;
-  let viewingClubId = null;
-  let subTabs = {
-    liga: "tabla",
-    copa: "llaves",
-    supercopa: "partidos"
-  };
-  let selectedLeagueMatchday = null;
-  let selectedCupRound = null;
-  let selectedHistDivision = "div1";
-  let navOpen = false;
-  let lastRenderAnimated = true;
+/* ==========================================================================
+   PitchSim · app.js (UI Controller · iOS Liquid Glass)
+   ========================================================================== */
 
-  const TAB_ORDER = ["jornada", "liga", "copa", "supercopa", "clubes", "historial", "ajustes"];
+(function () {
+  "use strict";
+
+  const UI = {
+    view: "liga", // liga | copa | supercopa | clubs | club-profile | ajustes
+    prevView: "liga",
+    ligaTab: "jornadas", // jornadas | tabla | historica | palmares
+    copaTab: "rondas", // rondas | palmares
+    supercopaTab: "final", // final | palmares
+    selectedJornada: 0,
+    selectedCopaRound: 0,
+    selectedClubId: null,
+    navOpen: false,
+    slideDir: "right",
+  };
+
+  let state = null;
+  let els = {};
+
+  const NAV_ITEMS = [
+    { id: "liga", label: "Liga", mediaKey: "ligaLogo", fallbackIcon: "⚽" },
+    { id: "copa", label: "Copa", mediaKey: "copaLogo", fallbackIcon: "🏆" },
+    { id: "supercopa", label: "Supercopa", mediaKey: "supercopaLogo", fallbackIcon: "✨" },
+    { divider: true },
+    { id: "clubs", label: "Clubes", mediaKey: null, fallbackIcon: "🛡️" },
+    { id: "ajustes", label: "Ajustes", mediaKey: null, fallbackIcon: "⚙️" },
+  ];
+
+  const MEDIA_SLOTS = [
+    { key: "ligaLogo", title: "Logo Liga", fallback: "⚽" },
+    { key: "ligaTrophy", title: "Trofeo Liga", fallback: "🏆" },
+    { key: "copaLogo", title: "Logo Copa", fallback: "🏅" },
+    { key: "copaTrophy", title: "Trofeo Copa", fallback: "🏆" },
+    { key: "supercopaLogo", title: "Logo Supercopa", fallback: "✨" },
+    { key: "supercopaTrophy", title: "Trofeo Supercopa", fallback: "🏆" },
+  ];
+
+  /* ------------------------------------------------------------------------
+     Helpers
+     ------------------------------------------------------------------------ */
 
   function esc(str) {
-    return String(str ?? "")
+    return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function hexToRgba(hex, alpha) {
-    const clean = (hex || "#333333").replace("#", "");
-    const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
-    const n = parseInt(full, 16) || 0;
-    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    const clean = (hex || "#0a84ff").replace("#", "");
+    const full = clean.length === 3
+      ? clean.split("").map((c) => c + c).join("")
+      : clean.padEnd(6, "0").slice(0, 6);
+    const num = parseInt(full, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
-  async function saveState() {
-    if (!state) return;
-    await PitchDB.save(state);
+  function formatNumber(n) {
+    return Number(n || 0).toLocaleString("es-MX");
   }
 
-  // ---- Physical Glass Block Badge & Fullscreen Glass Slab ----
-  function badgeHTML(club, size = "md", extraClass = "", dataAttr = "") {
-    const diag = `linear-gradient(135deg, ${club.color1} 0%, ${club.color1} 50%, ${club.color2} 50%, ${club.color2} 100%)`;
-    const hasCrest = Boolean(club.crest);
-    const cls = `club-badge ${size} ${hasCrest ? "has-crest" : ""} ${extraClass}`.trim();
-    if (hasCrest) {
-      return `
-        <div class="${cls}" ${dataAttr}>
-          <span class="crest-tint-layer" style="background:${diag}"></span>
-          <img src="${club.crest}" alt="${esc(club.abbr || club.name)}" />
-        </div>`;
+  function readImageAsDataURL(file, maxSize) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Formato de imagen inválido."));
+        img.onload = () => {
+          const limit = maxSize || 384;
+          let w = img.width;
+          let h = img.height;
+          if (w > limit || h > limit) {
+            const ratio = Math.min(limit / w, limit / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderClubBadge(club, size, extraAttrs) {
+    const sz = size || "md";
+    if (!club) {
+      return `<div class="club-badge ${sz}" style="background:rgba(255,255,255,0.1)"><span>?</span></div>`;
     }
-    return `<div class="${cls}" style="background:${diag}" ${dataAttr}></div>`;
-  }
+    const c1 = club.colorPrimary || "#0a84ff";
+    const c2 = club.colorSecondary || "#1c1c24";
+    const grad = `linear-gradient(135deg, ${c1}, ${c2})`;
+    const attrs = extraAttrs || "";
 
-  function openCrestFullscreen(item) {
-    const overlay = document.getElementById("lightbox-overlay");
-    const diag = `linear-gradient(135deg, ${item.color1 || "#0a84ff"} 0%, ${item.color1 || "#0a84ff"} 50%, ${item.color2 || "#ffffff"} 50%, ${item.color2 || "#ffffff"} 100%)`;
-    const hasImg = Boolean(item.crest);
+    if (club.crest) {
+      return `
+        <div class="club-badge ${sz} has-crest" ${attrs}>
+          <span class="crest-tint-layer" style="background:${grad}"></span>
+          <img src="${club.crest}" alt="${esc(club.name)}">
+        </div>
+      `;
+    }
 
-    overlay.innerHTML = `
-      <div class="lightbox-glass-slab ${hasImg ? "" : "no-crest"}">
-        <div class="slab-color-refract" style="background:${diag}"></div>
-        ${hasImg ? `<img src="${item.crest}" alt="${esc(item.name || "")}" />` : ""}
+    const fontSize = sz === "xs" ? "9px" : sz === "sm" ? "11px" : sz === "lg" ? "26px" : "14px";
+    return `
+      <div class="club-badge ${sz}" style="background:${grad}" ${attrs}>
+        <span style="position:relative;z-index:2;font-weight:850;font-size:${fontSize};letter-spacing:0.03em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.55)">${esc(club.abbr || club.name.slice(0, 3).toUpperCase())}</span>
       </div>
-      <h2 class="lightbox-title">${esc(item.name || "")}</h2>
-      ${item.subtitle ? `<p class="lightbox-sub">${esc(item.subtitle)}</p>` : ""}
-      <button type="button" class="glass-pill" id="lightbox-close">Cerrar</button>
     `;
-    overlay.classList.remove("hidden");
-
-    overlay.onclick = (e) => {
-      if (e.target === overlay || e.target.id === "lightbox-close") {
-        overlay.classList.add("hidden");
-      }
-    };
   }
 
-  function starsHTML(rating) {
-    const exactStars = PitchEngine.cleanFloat(rating / 20);
-    const starSvg = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4l2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L12 17.22 6.2 20.27l1.11-6.47-4.7-4.58 6.49-.94L12 2.4z"/></svg>`;
-    let html = `<div class="stars-row" aria-label="${exactStars} estrellas">`;
-    for (let i = 0; i < 5; i++) {
-      const pct = Math.max(0, Math.min(1, exactStars - i)) * 100;
+  function renderMediaBadge(mediaKey, fallbackIcon, size, label) {
+    const src = state && state.media ? state.media[mediaKey] : null;
+    const sz = size || "md";
+    const clickAttrs = `data-lightbox-media="${esc(mediaKey)}" data-lightbox-title="${esc(label || "")}" data-lightbox-fallback="${esc(fallbackIcon)}"`;
+    if (src) {
+      return `
+        <div class="club-badge ${sz} has-crest tappable" ${clickAttrs}>
+          <span class="crest-tint-layer" style="background:linear-gradient(135deg, rgba(10,132,255,0.45), rgba(191,90,242,0.35))"></span>
+          <img src="${src}" alt="${esc(label || "")}">
+        </div>
+      `;
+    }
+    const fontSize = sz === "sm" ? "16px" : sz === "lg" ? "36px" : "20px";
+    return `
+      <div class="club-badge ${sz} tappable" style="background:linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))" ${clickAttrs}>
+        <span style="position:relative;z-index:2;font-size:${fontSize}">${fallbackIcon}</span>
+      </div>
+    `;
+  }
+
+  function renderStars(starsVal) {
+    const starPath = "M12 2.4l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.27l-5.84 3.09 1.11-6.5-4.72-4.6 6.53-.95L12 2.4z";
+    let html = `<div class="stars-row">`;
+    for (let i = 1; i <= 5; i++) {
+      const fill = Math.max(0, Math.min(1, starsVal - (i - 1))) * 100;
       html += `
         <span class="star-slot">
-          <span class="star-bg">${starSvg}</span>
-          <span class="star-fill-wrap" style="width:${pct}%">${starSvg}</span>
-        </span>`;
+          <svg class="star-bg" viewBox="0 0 24 24" fill="currentColor"><path d="${starPath}"/></svg>
+          <span class="star-fill-wrap" style="width:${fill.toFixed(1)}%">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="${starPath}"/></svg>
+          </span>
+        </span>
+      `;
     }
     html += `</div>`;
     return html;
   }
 
-  function formCirclesHTML(formArr = []) {
-    const padded = [...formArr].slice(-5);
-    let html = `<div class="form-dots">`;
-    for (let i = 0; i < 5; i++) {
-      const code = padded[i];
-      if (code === "W" || code === "D" || code === "L") {
-        html += `<span class="form-dot ${code}" title="${code === "W" ? "Victoria" : code === "D" ? "Empate" : "Derrota"}"></span>`;
-      } else {
-        html += `<span class="form-dot empty"></span>`;
-      }
+  function renderFormDots(formArr) {
+    const list = (formArr || []).slice(-5);
+    while (list.length < 5) list.unshift("empty");
+    return `<span class="form-dots">${list.map((r) => `<span class="form-dot ${r}"></span>`).join("")}</span>`;
+  }
+
+  function getNextUnplayedJornada() {
+    const rounds = state.season && state.season.ligaRounds ? state.season.ligaRounds : [];
+    for (let i = 0; i < rounds.length; i++) {
+      if (rounds[i].some((m) => !m.played)) return i;
     }
-    html += `</div>`;
-    return html;
+    return Math.max(0, rounds.length - 1);
   }
 
-  // ---- Top-Right Liquid Glass Floating Menu ----
-  function getNavItems() {
-    const s = state.settings;
-    return [
-      { id: "jornada", label: "Jornada", icon: "⚡", img: s.federationLogo },
-      { id: "liga", label: s.leagueName, icon: "🏟️", img: s.leagueLogo },
-      { id: "copa", label: s.cupName, icon: "🏆", img: s.cupLogo },
-      { id: "supercopa", label: s.supercupName, icon: "✨", img: s.supercupLogo },
-      { divider: true },
-      { id: "clubes", label: "Clubes", icon: "🛡️", img: null },
-      { id: "historial", label: "Historial", icon: "📜", img: null },
-      { id: "ajustes", label: "Ajustes", icon: "⚙️", img: null }
-    ];
+  function getNextUnplayedCopaRound() {
+    const rounds = state.season && state.season.copaRounds ? state.season.copaRounds : [];
+    for (let i = 0; i < rounds.length; i++) {
+      if (rounds[i].matches.some((m) => !m.played)) return i;
+    }
+    return Math.max(0, rounds.length - 1);
   }
 
-  function updateNavPillAndMenu() {
-    const items = getNavItems();
-    const active = items.find((x) => x.id === currentTab) || items[0];
-    const pillIcon = document.getElementById("nav-pill-icon");
-    const pillLabel = document.getElementById("nav-pill-label");
-    pillLabel.textContent = active.label;
-    pillIcon.innerHTML = active.img
-      ? `<img src="${active.img}" alt="" />`
-      : `<span>${active.icon}</span>`;
+  /* ------------------------------------------------------------------------
+     Navigation & Header
+     ------------------------------------------------------------------------ */
 
-    const list = document.getElementById("nav-popover-list");
-    list.innerHTML = items.map((item) => {
+  function navigateTo(view, opts) {
+    const options = opts || {};
+    const order = ["liga", "copa", "supercopa", "clubs", "club-profile", "ajustes"];
+    const prevIdx = order.indexOf(UI.view);
+    const nextIdx = order.indexOf(view);
+    UI.slideDir = options.dir || (nextIdx >= prevIdx ? "right" : "left");
+
+    if (view !== "club-profile") {
+      UI.prevView = view;
+    } else if (UI.view !== "club-profile") {
+      UI.prevView = UI.view;
+    }
+
+    UI.view = view;
+    if (options.clubId) UI.selectedClubId = options.clubId;
+    setNavOpen(false);
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setNavOpen(open) {
+    UI.navOpen = !!open;
+    if (!els.navBtn || !els.navPopover || !els.navBackdrop) return;
+    els.navBtn.setAttribute("aria-expanded", UI.navOpen ? "true" : "false");
+    els.navPopover.classList.toggle("hidden", !UI.navOpen);
+    els.navBackdrop.classList.toggle("hidden", !UI.navOpen);
+    if (UI.navOpen) {
+      requestAnimationFrame(updateNavIndicator);
+    }
+  }
+
+  function updateNavIndicator() {
+    if (!els.navList || !els.navIndicator) return;
+    const activeEl = els.navList.querySelector(".nav-menu-item.active");
+    if (!activeEl) {
+      els.navIndicator.style.opacity = "0";
+      return;
+    }
+    els.navIndicator.style.opacity = "1";
+    els.navIndicator.style.height = `${activeEl.offsetHeight}px`;
+    els.navIndicator.style.transform = `translateY(${activeEl.offsetTop}px)`;
+  }
+
+  function renderHeader() {
+    const activeNavId = UI.view === "club-profile" ? "clubs" : UI.view;
+    const currentNav = NAV_ITEMS.find((n) => n.id === activeNavId) || NAV_ITEMS[0];
+
+    // Left Back Button when in Club Profile
+    if (UI.view === "club-profile") {
+      els.topBarLeft.innerHTML = `
+        <button class="glass-pill sm" data-action="go-back">‹ Volver</button>
+      `;
+    } else {
+      els.topBarLeft.innerHTML = `
+        <span style="font-size:12px;font-weight:750;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-dim)">
+          Temp. ${state.seasonNumber}
+        </span>
+      `;
+    }
+
+    // Pill button icon & label
+    const pillMedia = currentNav.mediaKey && state.media[currentNav.mediaKey];
+    els.navPillIcon.innerHTML = pillMedia
+      ? `<img src="${pillMedia}" alt="">`
+      : currentNav.fallbackIcon;
+    els.navPillLabel.textContent = currentNav.label;
+
+    // Popover menu items
+    els.navList.innerHTML = NAV_ITEMS.map((item) => {
       if (item.divider) return `<div class="nav-menu-divider"></div>`;
-      const isAct = item.id === currentTab;
+      const isActive = item.id === activeNavId;
+      const mediaSrc = item.mediaKey && state.media[item.mediaKey];
       return `
-        <button type="button" class="nav-menu-item ${isAct ? "active" : ""}" data-nav-target="${item.id}" role="menuitem">
+        <button class="nav-menu-item ${isActive ? "active" : ""}" data-nav="${item.id}">
           <span class="nav-menu-item-left">
-            <span class="nav-menu-icon">${item.img ? `<img src="${item.img}" alt="" />` : item.icon}</span>
+            <span class="nav-menu-icon">${mediaSrc ? `<img src="${mediaSrc}" alt="">` : item.fallbackIcon}</span>
             <span class="nav-menu-name">${esc(item.label)}</span>
           </span>
-          <span class="nav-menu-check">●</span>
-        </button>`;
+          <span class="nav-menu-check">✓</span>
+        </button>
+      `;
     }).join("");
 
-    list.querySelectorAll("[data-nav-target]").forEach((btn) => {
-      btn.onclick = () => {
-        const target = btn.dataset.navTarget;
-        positionNavIndicator(btn);
-        if (target === currentTab && !viewingClubId) {
-          setTimeout(() => closeNavMenu(), 140);
-          return;
-        }
-        const newIdx = TAB_ORDER.indexOf(target);
-        prevTabIndex = TAB_ORDER.indexOf(currentTab);
-        const dir = newIdx >= prevTabIndex ? "right" : "left";
+    // Header Title & Emblem
+    let title = "PitchSim";
+    let subtitle = `Temporada ${state.seasonNumber}`;
+    let emblemHtml = "";
 
-        list.querySelectorAll(".nav-menu-item").forEach((el) => el.classList.remove("active"));
-        btn.classList.add("active");
-
-        setTimeout(() => {
-          closeNavMenu();
-          currentTab = target;
-          viewingClubId = null;
-          selectedLeagueMatchday = null;
-          render(dir);
-        }, 160);
-      };
-    });
-
-    requestAnimationFrame(() => {
-      const actEl = list.querySelector(".nav-menu-item.active");
-      if (actEl) positionNavIndicator(actEl, true);
-    });
-  }
-
-  function positionNavIndicator(targetBtn, instant = false) {
-    const ind = document.getElementById("nav-glass-indicator");
-    if (!ind || !targetBtn) return;
-    if (instant) ind.style.transition = "none";
-    ind.style.height = `${targetBtn.offsetHeight}px`;
-    ind.style.transform = `translateY(${targetBtn.offsetTop}px)`;
-    if (instant) {
-      ind.offsetHeight; // force reflow
-      ind.style.transition = "";
+    if (UI.view === "liga") {
+      title = state.meta.ligaName || "Liga Nacional";
+      const activeCount = state.clubs.filter((c) => c.inLeague).length;
+      subtitle = `Temporada ${state.seasonNumber} · ${activeCount} clubes`;
+      emblemHtml = renderMediaBadge("ligaLogo", "⚽", "md", title);
+    } else if (UI.view === "copa") {
+      title = state.meta.copaName || "Copa Nacional";
+      subtitle = `Eliminación directa · Temporada ${state.seasonNumber}`;
+      emblemHtml = renderMediaBadge("copaLogo", "🏆", "md", title);
+    } else if (UI.view === "supercopa") {
+      title = state.meta.supercopaName || "Supercopa";
+      subtitle = `Campeón de Liga vs Campeón de Copa`;
+      emblemHtml = renderMediaBadge("supercopaLogo", "✨", "md", title);
+    } else if (UI.view === "clubs") {
+      title = "Clubes";
+      const inL = state.clubs.filter((c) => c.inLeague).length;
+      const inB = state.clubs.length - inL;
+      subtitle = `${inL} en Liga · ${inB} en Banco`;
+      emblemHtml = `<div class="club-badge md" style="background:linear-gradient(135deg,#0a84ff,#5e5ce6)"><span style="position:relative;z-index:2;font-size:20px">🛡️</span></div>`;
+    } else if (UI.view === "club-profile") {
+      const club = PitchEngine.getClubById(state, UI.selectedClubId);
+      title = club ? club.name : "Perfil del Club";
+      subtitle = club ? `${club.stadium || "Estadio"} · ${club.inLeague ? "Primera División" : "Banco de Clubes"}` : "";
+      emblemHtml = renderClubBadge(club, "md", club ? `data-lightbox-club="${club.id}" class="club-badge md tappable"` : "");
+    } else if (UI.view === "ajustes") {
+      title = "Ajustes";
+      subtitle = "Identidad visual, respaldos y datos";
+      emblemHtml = `<div class="club-badge md" style="background:linear-gradient(135deg,#636366,#2c2c2e)"><span style="position:relative;z-index:2;font-size:20px">⚙️</span></div>`;
     }
+
+    els.headerEmblem.innerHTML = emblemHtml;
+    els.headerTitle.textContent = title;
+    els.headerSubtitle.textContent = subtitle;
   }
 
-  function openNavMenu() {
-    navOpen = true;
-    updateNavPillAndMenu();
-    document.getElementById("nav-popover").classList.remove("hidden");
-    document.getElementById("nav-backdrop").classList.remove("hidden");
-    document.getElementById("nav-pill-btn").setAttribute("aria-expanded", "true");
-  }
+  /* ------------------------------------------------------------------------
+     Match Card Component
+     ------------------------------------------------------------------------ */
 
-  function closeNavMenu() {
-    navOpen = false;
-    document.getElementById("nav-popover").classList.add("hidden");
-    document.getElementById("nav-backdrop").classList.add("hidden");
-    document.getElementById("nav-pill-btn").setAttribute("aria-expanded", "false");
-  }
+  function renderMatchCard(match, competition) {
+    const home = PitchEngine.getClubById(state, match.homeId);
+    const away = PitchEngine.getClubById(state, match.awayId);
+    const rivalry = home && away ? PitchEngine.getRivalry(state, home.id, away.id) : null;
+    const h2h = home && away ? PitchEngine.getH2H(state, home.id, away.id) : null;
 
-  // ---- Match Finder & Card Renderer ----
-  function findMatchById(competition, matchId) {
-    if (!state.season) return null;
-    if (competition === "supercup" && state.season.supercup) {
-      const m = state.season.supercup.matches.find((x) => x.id === matchId);
-      if (m) {
-        const lbl = m.replayNumber > 0
-          ? `${state.settings.supercupName} · Replay ${m.replayNumber}`
-          : state.settings.supercupName;
-        return { match: m, extraLabel: lbl };
-      }
-    } else if (competition === "league") {
-      if (state.season.titlePlayoff && state.season.titlePlayoff.id === matchId) {
-        return { match: state.season.titlePlayoff, extraLabel: `${state.settings.leagueName} · Desempate Título` };
-      }
-      for (const md of state.season.leagueFixtures) {
-        const m = md.matches.find((x) => x.id === matchId);
-        if (m) return { match: m, extraLabel: `${state.settings.leagueName} · Jornada ${md.matchday}` };
-      }
-    } else if (competition === "cup") {
-      const rNames = { prelim: "Preliminar", r16: "Octavos", qf: "Cuartos", sf: "Semifinales", final: "Gran Final" };
-      const rounds = state.season.cup.rounds;
-      for (const rk of Object.keys(rounds)) {
-        for (const tie of rounds[rk]) {
-          const m = tie.matches.find((x) => x.id === matchId);
-          if (m) {
-            const lbl = m.replayNumber > 0
-              ? `${state.settings.cupName} · ${rNames[rk]} · Replay ${m.replayNumber}`
-              : `${state.settings.cupName} · ${rNames[rk]}`;
-            return { match: m, extraLabel: lbl };
-          }
-        }
-      }
-    }
-    return null;
-  }
+    const cHome = hexToRgba(home ? home.colorPrimary : "#0a84ff", 0.22);
+    const cAway = hexToRgba(away ? away.colorPrimary : "#ff453a", 0.22);
+    const bgStyle = `background: linear-gradient(95deg, ${cHome} 0%, rgba(24,24,32,0.78) 50%, ${cAway} 100%)`;
 
-  function matchCardHTML(match, competition, extraLabel = "") {
-    const clubs = PitchEngine.getClubsMap(state);
-    const home = clubs[match.homeId];
-    const away = clubs[match.awayId];
-    if (!home || !away) return "";
-
-    const rivalry = PitchEngine.getRivalry(state, match.homeId, match.awayId);
-    const h2h = PitchEngine.getH2H(state, match.homeId, match.awayId);
-
-    const bgStyle = `background: linear-gradient(90deg, ${hexToRgba(home.color1, 0.28)} 0%, rgba(22,22,28,0.88) 38%, rgba(22,22,28,0.88) 62%, ${hexToRgba(away.color1, 0.28)} 100%);`;
-    const score = match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs";
-
-    let statusBadge = `<button type="button" class="match-status sim-cta" data-quick-sim="1" data-sim-comp="${competition}" data-sim-id="${match.id}">Simular</button>`;
+    let statusHtml = "";
     if (match.played) {
-      statusBadge = `<span class="match-status">${esc(extraLabel || "Final")}</span>`;
-    } else if (extraLabel) {
-      statusBadge = `<button type="button" class="match-status replay-tag" data-quick-sim="1" data-sim-comp="${competition}" data-sim-id="${match.id}">${esc(extraLabel)} · Simular</button>`;
+      let tag = "Final";
+      if (match.penalties) tag = `Pen. ${match.penalties.home}-${match.penalties.away}`;
+      else if (match.extraTime) tag = "Prórroga";
+      statusHtml = `<span class="match-status">${esc(tag)}</span>`;
+    } else if (home && away) {
+      statusHtml = `<button class="match-status sim-cta" data-action="sim-match" data-comp="${competition}" data-match-id="${esc(match.id)}">Simular</button>`;
+    } else {
+      statusHtml = `<span class="match-status">Por definir</span>`;
     }
 
-    const attInfo = match.played && match.attendance != null
-      ? `👥 ${PitchEngine.formatNumber(match.attendance)} (${Math.round(match.attendancePct)}%)`
-      : (h2h.played > 0 ? `H2H: ${h2h.played} PJ · ${esc(home.abbr)} ${h2h.aWins}-${h2h.draws}E-${h2h.bWins} ${esc(away.abbr)}` : "Primer choque oficial");
+    const scoreText = match.played
+      ? `${match.homeGoals} - ${match.awayGoals}`
+      : "vs";
+
+    const stadiumText = match.neutralVenue
+      ? "🏟️ Estadio Neutral"
+      : `🏟️ ${home && home.stadium ? home.stadium : "Estadio Local"}`;
+
+    const h2hSummary = h2h && h2h.total > 0
+      ? `H2H: ${home.abbr} ${h2h.winsA} · ${h2h.draws}E · ${h2h.winsB} ${away.abbr}`
+      : "Primer enfrentamiento histórico";
 
     return `
-      <article class="match-card ${match.played ? "played" : ""} ${rivalry ? "rivalry-card" : ""}" style="${bgStyle}"
-        data-preview-comp="${competition}" data-preview-id="${match.id}">
-        ${rivalry ? `<div class="rivalry-banner">★ ${esc(rivalry.name)}${rivalry.organic ? " · Clásico Orgánico" : ""}</div>` : ""}
+      <div class="match-card ${rivalry ? "rivalry-card" : ""}" style="${bgStyle}" data-action="open-h2h" data-comp="${competition}" data-match-id="${esc(match.id)}">
+        ${rivalry ? `<div class="rivalry-banner">🔥 ${esc(rivalry.name)}</div>` : ""}
         <div class="match-meta-top">
-          <span>📅 ${esc(PitchEngine.formatDateES(match.dateISO))}</span>
-          <span class="match-stadium-chip">🏟️ ${esc(match.stadiumName)}</span>
+          <span class="match-stadium-chip">${esc(stadiumText)}</span>
+          <span>${esc(match.label || "")}</span>
         </div>
         <div class="match-grid">
           <div class="match-side">
-            ${badgeHTML(home, "md")}
-            <span class="match-abbr">${esc(home.abbr)}</span>
-            <span class="match-name">${esc(home.name)}</span>
+            ${renderClubBadge(home, "md")}
+            <div class="match-abbr">${esc(home ? home.abbr : "TBD")}</div>
+            <div class="match-name">${esc(home ? home.name : "Por definir")}</div>
           </div>
           <div class="match-center">
-            <div class="match-score">${score}</div>
-            ${statusBadge}
+            <div class="match-score">${scoreText}</div>
+            ${statusHtml}
           </div>
           <div class="match-side">
-            ${badgeHTML(away, "md")}
-            <span class="match-abbr">${esc(away.abbr)}</span>
-            <span class="match-name">${esc(away.name)}</span>
+            ${renderClubBadge(away, "md")}
+            <div class="match-abbr">${esc(away ? away.abbr : "TBD")}</div>
+            <div class="match-name">${esc(away ? away.name : "Por definir")}</div>
           </div>
         </div>
-        <div class="match-h2h-strip">
-          <span>${attInfo}</span>
-          <span class="match-h2h-cta">Previa ›</span>
-        </div>
-      </article>`;
-  }
-
-  function bindMatchCardClicks(container) {
-    container.querySelectorAll("[data-quick-sim]").forEach((btn) => {
-      btn.onclick = async (e) => {
-        e.stopPropagation();
-        PitchEngine.simulateSingleMatch(state, btn.dataset.simComp, btn.dataset.simId);
-        await saveState();
-        render(null);
-      };
-    });
-    container.querySelectorAll("[data-preview-id]").forEach((card) => {
-      card.onclick = () => openMatchPreviewModal(card.dataset.previewComp, card.dataset.previewId);
-    });
-  }
-
-  // ---- Match Preview / H2H Modal ----
-  function openMatchPreviewModal(competition, matchId) {
-    const found = findMatchById(competition, matchId);
-    if (!found) return;
-    const { match, extraLabel } = found;
-    const clubs = PitchEngine.getClubsMap(state);
-    const home = clubs[match.homeId];
-    const away = clubs[match.awayId];
-    const rivalry = PitchEngine.getRivalry(state, home.id, away.id);
-    const h2h = PitchEngine.getH2H(state, home.id, away.id);
-
-    const overlay = document.getElementById("modal-overlay");
-    const sheet = document.getElementById("modal-sheet");
-    overlay.classList.remove("hidden");
-
-    const heroBg = `background: linear-gradient(90deg, ${hexToRgba(home.color1, 0.34)} 0%, rgba(22,22,28,0.92) 42%, rgba(22,22,28,0.92) 58%, ${hexToRgba(away.color1, 0.34)} 100%);`;
-    const total = h2h.played || 1;
-    const pHome = h2h.played ? (h2h.aWins / total) * 100 : 33.3;
-    const pDraw = h2h.played ? (h2h.draws / total) * 100 : 33.4;
-    const pAway = h2h.played ? (h2h.bWins / total) * 100 : 33.3;
-
-    let recentHTML = "";
-    if (!h2h.recent.length) {
-      recentHTML = `<div style="font-size:12px;color:var(--text-dim);text-align:center;padding:8px 0;">Aún no han disputado partidos oficiales entre sí.</div>`;
-    } else {
-      h2h.recent.slice(0, 6).forEach((rec) => {
-        const rh = clubs[rec.homeId] || { abbr: "???" };
-        const ra = clubs[rec.awayId] || { abbr: "???" };
-        recentHTML += `
-          <div class="h2h-recent-item">
-            <span style="color:var(--text-dim);">${esc(rec.season)} · ${esc(rec.label)}</span>
-            <strong>${esc(rh.abbr)} ${rec.homeGoals} - ${rec.awayGoals} ${esc(ra.abbr)}</strong>
-          </div>`;
-      });
-    }
-
-    sheet.innerHTML = `
-      <div class="modal-header">
-        <div>
-          <h3>${rivalry ? `★ ${esc(rivalry.name)}` : "Vista Previa · Cara a Cara"}</h3>
-          <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">${esc(extraLabel)}</div>
-        </div>
-        <button type="button" class="glass-pill sm" id="modal-close">Cerrar</button>
-      </div>
-
-      <div class="glass-surface stat-card" style="margin-bottom:10px;font-size:12px;display:flex;flex-direction:column;gap:4px;">
-        <div>📅 <strong>${esc(PitchEngine.formatDateES(match.dateISO))}</strong></div>
-        <div>🏟️ ${esc(match.stadiumName)} · Capacidad ${PitchEngine.formatNumber(match.stadiumCapacity)}</div>
-        ${match.played && match.attendance != null
-          ? `<div>👥 Asistencia: <strong>${PitchEngine.formatNumber(match.attendance)}</strong> (${match.attendancePct}%)</div>`
-          : ""}
-      </div>
-
-      <div class="h2h-hero" style="${heroBg}">
-        <div class="match-side">
-          ${badgeHTML(home, "md", "tappable", `data-zoom-club="${home.id}"`)}
-          <span class="match-abbr">${esc(home.abbr)}</span>
-          <span class="match-name">${esc(home.name)}</span>
-        </div>
-        <div class="h2h-hero-score">${match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs"}</div>
-        <div class="match-side">
-          ${badgeHTML(away, "md", "tappable", `data-zoom-club="${away.id}"`)}
-          <span class="match-abbr">${esc(away.abbr)}</span>
-          <span class="match-name">${esc(away.name)}</span>
-        </div>
-      </div>
-
-      <div class="glass-surface stat-card" style="margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span class="stat-card-title">Historial Directo</span>
-          <strong style="font-size:13px;">${h2h.played} partido(s)</strong>
-        </div>
-        <div class="h2h-bar-wrap">
-          <div class="h2h-seg" style="width:${pHome}%;background:${home.color1};"></div>
-          <div class="h2h-seg" style="width:${pDraw}%;background:rgba(255,255,255,0.28);"></div>
-          <div class="h2h-seg" style="width:${pAway}%;background:${away.color1};"></div>
-        </div>
-        <div class="h2h-tri">
-          <div><strong>${h2h.aWins}</strong><span>Victorias ${esc(home.abbr)}</span></div>
-          <div><strong>${h2h.draws}</strong><span>Empates</span></div>
-          <div><strong>${h2h.bWins}</strong><span>Victorias ${esc(away.abbr)}</span></div>
-        </div>
-        <div class="h2h-goals-grid">
-          <div class="glass-surface" style="padding:9px;border-radius:12px;text-align:center;">
-            <div style="font-size:11px;color:var(--text-dim);">${esc(home.abbr)}</div>
-            <div style="font-size:13.5px;font-weight:700;margin-top:2px;">${h2h.aGoalsFor} GF · ${h2h.aGoalsAgainst} GC</div>
+        ${home && away ? `
+          <div class="match-h2h-strip">
+            <span>${esc(h2hSummary)}</span>
+            <span class="match-h2h-cta">Ver previa ›</span>
           </div>
-          <div class="glass-surface" style="padding:9px;border-radius:12px;text-align:center;">
-            <div style="font-size:11px;color:var(--text-dim);">${esc(away.abbr)}</div>
-            <div style="font-size:13.5px;font-weight:700;margin-top:2px;">${h2h.bGoalsFor} GF · ${h2h.bGoalsAgainst} GC</div>
-          </div>
-        </div>
+        ` : ""}
       </div>
-
-      <div class="section-label">Últimos encuentros</div>
-      <div style="margin-bottom:14px;">${recentHTML}</div>
-
-      ${!match.played ? `
-        <button type="button" class="glass-pill primary" id="btn-sim-from-preview" style="width:100%;justify-content:center;padding:12px;">
-          Simular partido ahora
-        </button>` : ""}
     `;
-
-    document.getElementById("modal-close").onclick = () => overlay.classList.add("hidden");
-    sheet.querySelectorAll("[data-zoom-club]").forEach((el) => {
-      el.onclick = () => {
-        const c = clubs[el.dataset.zoomClub];
-        if (c) openCrestFullscreen({ ...c, subtitle: `${c.abbr} · ${c.city} · Fundado ${c.founded}` });
-      };
-    });
-
-    const simBtn = document.getElementById("btn-sim-from-preview");
-    if (simBtn) {
-      simBtn.onclick = async () => {
-        PitchEngine.simulateSingleMatch(state, competition, matchId);
-        await saveState();
-        render(null);
-        openMatchPreviewModal(competition, matchId);
-      };
-    }
   }
 
-  // ---- Shared Palmarés Section (Champions Prominent with Years + Muted Runners-Up) ----
-  function renderPalmaresHTML(compKey, trophyImg) {
-    const { ranking, editions } = PitchEngine.getTournamentPalmares(state, compKey);
-    const clubs = PitchEngine.getClubsMap(state);
+  /* ------------------------------------------------------------------------
+     View: Liga
+     ------------------------------------------------------------------------ */
 
-    if (!ranking.length) {
+  function renderLigaView() {
+    const activeClubs = state.clubs.filter((c) => c.inLeague);
+    const minClubs = 4;
+
+    if (activeClubs.length < minClubs) {
+      const pct = Math.min(100, Math.round((activeClubs.length / minClubs) * 100));
       return `
-        <div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);">
-          Todavía no se ha coronado ningún campeón en este torneo.
-        </div>`;
+        <div class="glass-surface onboarding-card">
+          <div class="badge-tag blue">Configuración Inicial</div>
+          <div class="onboarding-count">${activeClubs.length} / ${minClubs}</div>
+          <p style="margin:0;font-size:13.5px;color:var(--text-soft)">
+            Crea al menos ${minClubs} clubes activos en Liga para arrancar la Temporada ${state.seasonNumber}, o carga una liga de prueba lista para jugar.
+          </p>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button class="glass-pill primary" data-action="open-club-form">+ Crear Club</button>
+            <button class="glass-pill" data-action="seed-demo">⚡ Cargar Liga Demo (12 clubes)</button>
+          </div>
+        </div>
+      `;
     }
 
-    let rankRows = "";
-    let champIdx = 0;
-    ranking.forEach((entry) => {
-      const club = clubs[entry.clubId] || {
-        id: entry.clubId,
-        name: entry.fallbackName,
-        abbr: "CLB",
-        color1: "#555",
-        color2: "#333",
-        crest: null
-      };
-      const isChamp = entry.titles > 0;
-      if (isChamp) champIdx++;
+    if (!state.season || !state.season.started) {
+      return `
+        <div class="glass-surface onboarding-card">
+          <div class="badge-tag">Temporada ${state.seasonNumber} Lista</div>
+          <div class="onboarding-count">${activeClubs.length} Clubes</div>
+          <p style="margin:6px 0 18px;font-size:13.5px;color:var(--text-soft)">
+            Se generará el calendario completo de Liga (ida y vuelta), el cuadro de Copa y la Supercopa.
+          </p>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button class="glass-pill primary" data-action="start-season">🚀 Iniciar Temporada ${state.seasonNumber}</button>
+            <button class="glass-pill" data-nav="clubs">Gestionar Clubes</button>
+          </div>
+        </div>
+      `;
+    }
 
-      rankRows += `
-        <div class="palmares-row ${isChamp ? "" : "runner-only"}" data-open-club="${club.id}">
-          <div class="palmares-left">
-            <span class="palmares-rank">${isChamp ? champIdx : "—"}</span>
-            ${badgeHTML(club, isChamp ? "sm" : "xs")}
-            <div class="palmares-info">
-              <div class="palmares-club-name">${esc(club.name)}</div>
-              ${isChamp
-                ? `<div class="palmares-years">${esc(entry.titleYears.join(", "))}</div>`
-                : `<div class="palmares-runner-years">Subc.: ${esc(entry.runnerYears.join(", "))}</div>`}
-            </div>
-          </div>
-          <div class="palmares-counts">
-            ${isChamp ? `
-              <div class="palmares-titles-box">
-                ${trophyImg ? `<img class="palmares-trophy-mini" src="${trophyImg}" alt="" />` : `<span style="font-size:16px;">🏆</span>`}
-                <span class="palmares-titles-num">${entry.titles}</span>
-              </div>` : ""}
-            <div class="palmares-sub-box">
-              <div class="palmares-sub-num">${entry.runnersUp}</div>
-              <div class="palmares-sub-lbl">Subc.</div>
-            </div>
-          </div>
-        </div>`;
-    });
+    const tabs = [
+      { id: "jornadas", label: "Jornadas" },
+      { id: "tabla", label: "Tabla" },
+      { id: "historica", label: "Histórica" },
+      { id: "palmares", label: "Palmarés" },
+    ];
 
-    let edRows = "";
-    editions.forEach((ed) => {
-      const cClub = clubs[ed.championId];
-      const rClub = clubs[ed.runnerUpId];
-      edRows += `
-        <div class="edition-row">
-          <span style="font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums;">${esc(ed.season)}</span>
-          <div style="text-align:right;">
-            <div style="font-size:13.5px;font-weight:750;">${esc(cClub ? cClub.name : ed.championName)}</div>
-            <div style="font-size:11px;color:var(--text-dim);">Subc.: ${esc(rClub ? rClub.name : ed.runnerUpName)}</div>
-          </div>
-        </div>`;
-    });
+    let bodyHtml = "";
+    if (UI.ligaTab === "jornadas") bodyHtml = renderLigaJornadas();
+    else if (UI.ligaTab === "tabla") bodyHtml = renderStandingsTable(PitchEngine.getStandings(state), true);
+    else if (UI.ligaTab === "historica") bodyHtml = renderStandingsTable(PitchEngine.getAllTimeStandings(state), false);
+    else if (UI.ligaTab === "palmares") bodyHtml = renderPalmaresSection("liga");
 
     return `
-      <div class="section-label">Tabla de Campeones</div>
-      <div class="glass-surface" style="overflow:hidden;margin-bottom:14px;">${rankRows}</div>
-      <div class="section-label">Edición por Edición</div>
-      <div class="glass-surface" style="overflow:hidden;">${edRows}</div>
+      <div class="segmented-bar">
+        ${tabs.map((t) => `<button class="seg-btn ${UI.ligaTab === t.id ? "active" : ""}" data-subtab="liga" data-val="${t.id}">${t.label}</button>`).join("")}
+      </div>
+      ${bodyHtml}
     `;
   }
 
-  function setHeaderEmblem(imgSrc) {
-    const el = document.getElementById("header-brand-emblem");
-    if (imgSrc) {
-      el.classList.remove("hidden");
-      el.innerHTML = `<div class="club-badge sm has-crest" style="width:44px;height:44px;border-radius:13px;"><img src="${imgSrc}" alt="" /></div>`;
+  function renderLigaJornadas() {
+    const rounds = state.season.ligaRounds || [];
+    if (!rounds.length) return `<div class="glass-surface action-bar">Sin jornadas generadas.</div>`;
+
+    if (UI.selectedJornada >= rounds.length) UI.selectedJornada = rounds.length - 1;
+    if (UI.selectedJornada < 0) UI.selectedJornada = 0;
+
+    const currentMatches = rounds[UI.selectedJornada] || [];
+    const pendingInRound = currentMatches.filter((m) => !m.played).length;
+    const seasonComplete = PitchEngine.isSeasonComplete(state);
+
+    let actionBtnHtml = "";
+    if (seasonComplete) {
+      actionBtnHtml = `<button class="glass-pill primary" data-action="finalize-season">🏆 Cerrar Temporada ${state.seasonNumber}</button>`;
+    } else if (pendingInRound > 0) {
+      actionBtnHtml = `<button class="glass-pill primary" data-action="sim-jornada" data-round="${UI.selectedJornada}">▶ Simular J${UI.selectedJornada + 1}</button>`;
     } else {
-      el.classList.add("hidden");
-      el.innerHTML = "";
-    }
-  }
-
-  // ---- Main Render Dispatcher ----
-  function render(slideDir = null) {
-    const left = document.getElementById("top-bar-left");
-    const title = document.getElementById("header-title");
-    const subtitle = document.getElementById("header-subtitle");
-    const main = document.getElementById("main-content");
-
-    left.innerHTML = "";
-    updateNavPillAndMenu();
-
-    if (slideDir) {
-      main.classList.remove("view-slide-right", "view-slide-left");
-      main.offsetHeight;
-      main.classList.add(slideDir === "left" ? "view-slide-left" : "view-slide-right");
-    }
-
-    if (viewingClubId) {
-      setHeaderEmblem(null);
-      renderClubProfile(title, subtitle, left, main);
-      return;
-    }
-
-    if (currentTab === "jornada") renderJornada(title, subtitle, left, main);
-    else if (currentTab === "liga") renderLiga(title, subtitle, left, main);
-    else if (currentTab === "copa") renderCopa(title, subtitle, left, main);
-    else if (currentTab === "supercopa") renderSupercopa(title, subtitle, left, main);
-    else if (currentTab === "clubes") renderClubes(title, subtitle, left, main);
-    else if (currentTab === "historial") renderHistorial(title, subtitle, left, main);
-    else if (currentTab === "ajustes") renderAjustes(title, subtitle, left, main);
-  }
-
-  // ---- 1. JORNADA (Active Hub + Empty Onboarding) ----
-  function renderJornada(title, subtitle, left, main) {
-    setHeaderEmblem(state.settings.federationLogo);
-    const seasonLbl = state.season ? state.season.label : PitchEngine.formatSeason(state.startYear);
-
-    if (!state.leagueStarted) {
-      title.textContent = state.settings.federationName;
-      subtitle.textContent = `Inauguración · Temporada ${seasonLbl}`;
-      const count = state.clubs.length;
-      const pct = Math.min(100, (count / 20) * 100);
-
-      main.innerHTML = `
-        <div class="glass-surface onboarding-card">
-          <span class="badge-tag blue">Temporada Inaugural ${esc(seasonLbl)}</span>
-          <div class="onboarding-count">${count} / 20</div>
-          <div style="font-size:13.5px;color:var(--text-soft);line-height:1.45;">
-            Tu federación empieza totalmente desde cero. Crea al menos <strong>20 clubes</strong> (todos nacen con media fija de <strong>50.00</strong>) para inaugurar ${esc(state.settings.leagueName)} y ${esc(state.settings.cupName)}.
-          </div>
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <button type="button" class="glass-pill primary" id="btn-onboard-create" style="width:100%;justify-content:center;padding:12px;">
-              + Crear nuevo club
-            </button>
-            ${count >= 20 ? `
-              <button type="button" class="glass-pill" id="btn-onboard-start" style="width:100%;justify-content:center;padding:12px;border-color:rgba(48,209,88,0.55);color:var(--green);">
-                Elegir 20 clubes e inaugurar ${esc(seasonLbl)}
-              </button>` : ""}
-          </div>
-        </div>
-
-        <div class="glass-surface history-card" style="font-size:12.5px;color:var(--text-dim);line-height:1.5;">
-          <strong style="color:var(--text);display:block;margin-bottom:4px;">Tip rápido</strong>
-          Puedes entrar a <strong>Ajustes</strong> desde el menú superior derecho para personalizar el nombre, logo y trofeo de tu Federación, Liga, Copa y Supercopa antes o después de empezar.
-        </div>`;
-
-      document.getElementById("btn-onboard-create").onclick = () => openClubModal(null);
-      const startBtn = document.getElementById("btn-onboard-start");
-      if (startBtn) startBtn.onclick = () => openLeagueSelectorModal(true);
-      return;
-    }
-
-    if (state.awaitingNextSeason) {
-      const sum = state.lastSeasonSummary || state.history[0];
-      title.textContent = `Fin ${sum.season}`;
-      subtitle.textContent = `${state.settings.federationName} · Ciclo ${state.cycleYear}/5`;
-
-      let extrasHTML = "";
-      if (sum.expansions && sum.expansions.length) {
-        extrasHTML += `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:var(--green);">`;
-        sum.expansions.forEach((ex) => {
-          extrasHTML += `<div>🏗️ <strong>${esc(ex.clubName)}</strong> amplió ${esc(ex.stadiumName)} (${PitchEngine.formatNumber(ex.oldCap)} → ${PitchEngine.formatNumber(ex.newCap)})</div>`;
-        });
-        extrasHTML += `</div>`;
+      const nextIdx = getNextUnplayedJornada();
+      if (rounds[nextIdx] && rounds[nextIdx].some((m) => !m.played)) {
+        actionBtnHtml = `<button class="glass-pill" data-action="select-jornada" data-round="${nextIdx}">Ir a J${nextIdx + 1} ›</button>`;
+      } else {
+        actionBtnHtml = `<span class="badge-tag">Liga completada</span>`;
       }
-      if (sum.newOrganicRivalries && sum.newOrganicRivalries.length) {
-        extrasHTML += `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:var(--gold);">`;
-        sum.newOrganicRivalries.forEach((rv) => {
-          extrasHTML += `<div>★ Nuevo Clásico Orgánico: <strong>${esc(rv.name)}</strong> (${esc(rv.clubA)} vs ${esc(rv.clubB)})</div>`;
-        });
-        extrasHTML += `</div>`;
-      }
-
-      const nextLbl = PitchEngine.formatSeason(state.startYear + 1);
-      main.innerHTML = `
-        <div class="glass-surface action-bar" style="flex-direction:column;align-items:stretch;gap:12px;">
-          <div class="action-meta">
-            <strong>Temporada ${esc(sum.season)} completada ${sum.isDouble ? "· ¡DOBLETE!" : ""}</strong>
-            <div>${esc(state.settings.leagueName)}: <strong>${esc(sum.leagueChamp)}</strong></div>
-            <div>${esc(state.settings.cupName)}: <strong>${esc(sum.cupChamp)}</strong></div>
-            ${sum.supercupChamp ? `<div>${esc(state.settings.supercupName)}: <strong>${esc(sum.supercupChamp)}</strong></div>` : ""}
-            ${sum.calibrated ? `<div style="color:var(--purple);margin-top:4px;">✦ Calibración oculta de 5 años aplicada</div>` : ""}
-            ${extrasHTML}
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="glass-pill" id="btn-choose-next-league">Elegir 20 clubes</button>
-            <button type="button" class="glass-pill primary" id="btn-start-next-season" style="flex:1;justify-content:center;">
-              Iniciar ${esc(nextLbl)}
-            </button>
-          </div>
-        </div>`;
-
-      document.getElementById("btn-choose-next-league").onclick = () => openLeagueSelectorModal(false);
-      document.getElementById("btn-start-next-season").onclick = async () => {
-        PitchEngine.startNextSeason(state);
-        selectedLeagueMatchday = null;
-        selectedCupRound = null;
-        await saveState();
-        render("right");
-      };
-      return;
     }
 
-    const stage = PitchEngine.getCurrentStage(state);
-    title.textContent = stage ? stage.label : state.settings.federationName;
-    subtitle.textContent = `${seasonLbl} · ${stage ? PitchEngine.formatDateES(stage.dateISO) : ""}`;
-
-    let pendingCount = 0;
-    let totalCount = 0;
-    let matchesHTML = "";
-
-    if (stage.type === "supercup") {
-      const sc = state.season.supercup;
-      const latest = sc.matches[sc.matches.length - 1];
-      totalCount = 1;
-      pendingCount = latest.played ? 0 : 1;
-      const tag = latest.replayNumber > 0 ? `Replay ${latest.replayNumber} · Neutral` : "Sede Neutral";
-      matchesHTML = `<div class="match-list">${matchCardHTML(latest, "supercup", tag)}</div>`;
-    } else if (stage.type === "league") {
-      const md = state.season.leagueFixtures[stage.matchday - 1];
-      totalCount = md.matches.length;
-      pendingCount = md.matches.filter((m) => !m.played).length;
-      matchesHTML = `<div class="match-list">`;
-      if (stage.matchday === 38 && state.season.titlePlayoff) {
-        totalCount++;
-        if (!state.season.titlePlayoff.played) pendingCount++;
-        matchesHTML += matchCardHTML(state.season.titlePlayoff, "league", "Desempate Título · Neutral");
-      }
-      md.matches.forEach((m) => { matchesHTML += matchCardHTML(m, "league"); });
-      matchesHTML += `</div>`;
-    } else if (stage.type === "cup") {
-      const ties = state.season.cup.rounds[stage.roundKey] || [];
-      totalCount = ties.length;
-      pendingCount = ties.filter((t) => !t.winnerId).length;
-      matchesHTML = `<div class="match-list">`;
-      ties.forEach((tie) => {
-        const latest = tie.matches[tie.matches.length - 1];
-        const tag = latest.replayNumber > 0 ? `Replay ${latest.replayNumber}` : (latest.neutral ? "Final · Neutral" : "");
-        matchesHTML += matchCardHTML(latest, "cup", tag);
-      });
-      matchesHTML += `</div>`;
-    }
-
-    main.innerHTML = `
+    return `
       <div class="glass-surface action-bar">
         <div class="action-meta">
-          <strong>${esc(stage.label)}</strong>
-          ${pendingCount} pendiente(s) · Toca tarjeta para previa H2H
+          <strong>Jornada ${UI.selectedJornada + 1} de ${rounds.length}</strong>
+          ${pendingInRound > 0 ? `${pendingInRound} partido(s) por jugar` : "Jornada completada"}
         </div>
-        <button type="button" class="glass-pill primary" id="btn-sim-stage">
-          ${pendingCount === totalCount ? "Simular todo" : "Simular restantes"}
-        </button>
+        ${actionBtnHtml}
       </div>
-      ${matchesHTML}
+      <div class="pill-nav-row">
+        ${rounds.map((r, idx) => {
+          const done = r.every((m) => m.played);
+          return `<button class="pill-nav-btn ${idx === UI.selectedJornada ? "active" : ""}" data-action="select-jornada" data-round="${idx}">J${idx + 1}${done ? " ✓" : ""}</button>`;
+        }).join("")}
+      </div>
+      <div class="match-list">
+        ${currentMatches.map((m) => renderMatchCard(m, "liga")).join("")}
+      </div>
     `;
-
-    document.getElementById("btn-sim-stage").onclick = async () => {
-      PitchEngine.simulateCurrentStageRemaining(state);
-      await saveState();
-      render(null);
-    };
-    bindMatchCardClicks(main);
   }
 
-  // ---- 2. LIGA (Tabla con últimos 5 · Jornadas · Histórica · Palmarés) ----
-  function renderLiga(title, subtitle, left, main) {
-    setHeaderEmblem(state.settings.leagueLogo);
-    const seasonLbl = state.season ? state.season.label : PitchEngine.formatSeason(state.startYear);
-    title.textContent = state.settings.leagueName;
-    subtitle.textContent = `Temporada ${seasonLbl} · 20 clubes`;
+  function renderStandingsTable(rows, showZones) {
+    if (!rows || !rows.length) {
+      return `<div class="glass-surface onboarding-card"><p style="margin:0;color:var(--text-dim)">Todavía no hay partidos registrados.</p></div>`;
+    }
 
-    const tab = subTabs.liga;
-    let bodyHTML = `
-      <div class="segmented-bar">
-        <button type="button" class="seg-btn ${tab === "tabla" ? "active" : ""}" data-liga-sub="tabla">Tabla</button>
-        <button type="button" class="seg-btn ${tab === "jornadas" ? "active" : ""}" data-liga-sub="jornadas">Jornadas</button>
-        <button type="button" class="seg-btn ${tab === "historica" ? "active" : ""}" data-liga-sub="historica">Histórica</button>
-        <button type="button" class="seg-btn ${tab === "palmares" ? "active" : ""}" data-liga-sub="palmares">Palmarés</button>
-      </div>`;
-
-    if (tab === "tabla") {
-      if (!state.season) {
-        bodyHTML += `<div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);">Inaugura la temporada desde Jornada para ver la tabla.</div>`;
-      } else {
-        const table = PitchEngine.computeStandings(state);
-        const clubs = PitchEngine.getClubsMap(state);
-        let rows = "";
-        table.forEach((row, idx) => {
-          const pos = idx + 1;
-          const c = clubs[row.clubId];
-          rows += `
-            <tr class="${pos <= 10 ? "zone-top" : "zone-bottom"}" data-open-club="${c.id}">
-              <td>${pos}</td>
-              <td class="col-club">
-                <div class="table-club-cell">
-                  ${badgeHTML(c, "xs")}
-                  <strong>${esc(c.abbr)}</strong>
-                </div>
-              </td>
-              <td>${row.played}</td>
-              <td>${row.won}</td>
-              <td>${row.drawn}</td>
-              <td>${row.lost}</td>
-              <td>${row.gd > 0 ? `+${row.gd}` : row.gd}</td>
-              <td>${formCirclesHTML(row.form)}</td>
-              <td class="pts-cell">${row.pts}</td>
-            </tr>`;
-        });
-        bodyHTML += `
-          <div class="glass-surface table-card">
-            <table class="standings-table">
-              <thead>
-                <tr>
-                  <th>#</th><th class="col-club">Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Últ. 5</th><th>PTS</th>
+    const total = rows.length;
+    return `
+      <div class="glass-surface table-card">
+        <table class="standings-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="col-club">Club</th>
+              <th>PJ</th>
+              <th>G</th>
+              <th>E</th>
+              <th>P</th>
+              <th>DG</th>
+              <th>Pts</th>
+              ${showZones ? "<th>Forma</th>" : ""}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, idx) => {
+              const club = PitchEngine.getClubById(state, r.clubId);
+              let zoneClass = "";
+              if (showZones) {
+                if (idx === 0) zoneClass = "zone-top";
+                else if (total >= 8 && idx >= total - 2) zoneClass = "zone-bottom";
+              }
+              const dgStr = r.dg > 0 ? `+${r.dg}` : `${r.dg}`;
+              return `
+                <tr class="${zoneClass}" data-open-club="${r.clubId}">
+                  <td>${idx + 1}</td>
+                  <td class="col-club">
+                    <div class="table-club-cell">
+                      ${renderClubBadge(club, "xs")}
+                      <span style="font-weight:700">${esc(club ? club.name : "Club")}</span>
+                    </div>
+                  </td>
+                  <td>${r.pj}</td>
+                  <td>${r.g}</td>
+                  <td>${r.e}</td>
+                  <td>${r.p}</td>
+                  <td>${dgStr}</td>
+                  <td class="pts-cell">${r.pts}</td>
+                  ${showZones ? `<td>${renderFormDots(r.form)}</td>` : ""}
                 </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-          <div style="margin-top:10px;font-size:11.5px;color:var(--text-dim);padding:0 6px;">
-            Verde (1.º–10.º): sube media (+5 a +1) · Rojo (11.º–20.º): baja media (−1 a −5).
-          </div>`;
-      }
-    } else if (tab === "jornadas") {
-      if (!state.season) {
-        bodyHTML += `<div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);">Inaugura la temporada para explorar las 38 jornadas.</div>`;
-      } else {
-        const stage = PitchEngine.getCurrentStage(state);
-        const curMd = selectedLeagueMatchday || (stage && stage.type === "league" ? stage.matchday : 1);
-        bodyHTML += `<div class="pill-nav-row">`;
-        for (let i = 1; i <= 38; i++) {
-          bodyHTML += `<button type="button" class="pill-nav-btn ${i === curMd ? "active" : ""}" data-browse-md="${i}">J${i}</button>`;
-        }
-        bodyHTML += `</div>`;
-        const mdObj = state.season.leagueFixtures[curMd - 1];
-        bodyHTML += `<div class="section-label">Jornada ${curMd} · ${esc(PitchEngine.formatDateES(mdObj.dateISO))}</div>`;
-        bodyHTML += `<div class="match-list">`;
-        mdObj.matches.forEach((m) => { bodyHTML += matchCardHTML(m, "league"); });
-        bodyHTML += `</div>`;
-      }
-    } else if (tab === "historica") {
-      const divs = state.divisions || [{ id: "div1", name: state.settings.leagueName }];
-      if (divs.length > 1) {
-        bodyHTML += `<div class="pill-nav-row">`;
-        divs.forEach((d) => {
-          bodyHTML += `<button type="button" class="pill-nav-btn ${selectedHistDivision === d.id ? "active" : ""}" data-hist-div="${d.id}">${esc(d.name)}</button>`;
-        });
-        bodyHTML += `</div>`;
-      }
-      const divTable = Object.values((state.allTimeTables && state.allTimeTables[selectedHistDivision]) || {});
-      const clubs = PitchEngine.getClubsMap(state);
-      divTable.sort((a, b) => (b.pts - a.pts) || (b.gd - a.gd) || (b.gf - a.gf));
-
-      if (!divTable.length) {
-        bodyHTML += `<div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);">Completa tu primera temporada para generar la tabla histórica de ${esc(state.settings.leagueName)}.</div>`;
-      } else {
-        let rows = "";
-        divTable.forEach((r, idx) => {
-          const c = clubs[r.clubId];
-          if (!c) return;
-          rows += `
-            <tr data-open-club="${c.id}">
-              <td>${idx + 1}</td>
-              <td class="col-club"><div class="table-club-cell">${badgeHTML(c, "xs")}<strong>${esc(c.abbr)}</strong></div></td>
-              <td>${r.seasons}</td>
-              <td>${r.played}</td>
-              <td>${r.won}</td>
-              <td>${r.drawn}</td>
-              <td>${r.lost}</td>
-              <td>${r.gd > 0 ? `+${r.gd}` : r.gd}</td>
-              <td class="pts-cell">${r.pts}</td>
-            </tr>`;
-        });
-        bodyHTML += `
-          <div class="glass-surface table-card">
-            <table class="standings-table">
-              <thead>
-                <tr><th>#</th><th class="col-club">Club</th><th>T</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>PTS</th></tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>`;
-      }
-    } else if (tab === "palmares") {
-      bodyHTML += renderPalmaresHTML("league", state.settings.leagueTrophy);
-    }
-
-    main.innerHTML = bodyHTML;
-    main.querySelectorAll("[data-liga-sub]").forEach((btn) => {
-      btn.onclick = () => { subTabs.liga = btn.dataset.ligaSub; render(null); };
-    });
-    main.querySelectorAll("[data-browse-md]").forEach((btn) => {
-      btn.onclick = () => { selectedLeagueMatchday = Number(btn.dataset.browseMd); render(null); };
-    });
-    main.querySelectorAll("[data-hist-div]").forEach((btn) => {
-      btn.onclick = () => { selectedHistDivision = btn.dataset.histDiv; render(null); };
-    });
-    main.querySelectorAll("[data-open-club]").forEach((el) => {
-      el.onclick = () => { viewingClubId = el.dataset.openClub; render("right"); };
-    });
-    bindMatchCardClicks(main);
-  }
-
-  // ---- 3. COPA (Llaves · Palmarés) ----
-  function renderCopa(title, subtitle, left, main) {
-    setHeaderEmblem(state.settings.cupLogo);
-    const seasonLbl = state.season ? state.season.label : PitchEngine.formatSeason(state.startYear);
-    title.textContent = state.settings.cupName;
-    subtitle.textContent = `Temporada ${seasonLbl} · Replays infinitos`;
-
-    const tab = subTabs.copa;
-    let html = `
-      <div class="segmented-bar">
-        <button type="button" class="seg-btn ${tab === "llaves" ? "active" : ""}" data-copa-sub="llaves">Llaves</button>
-        <button type="button" class="seg-btn ${tab === "palmares" ? "active" : ""}" data-copa-sub="palmares">Palmarés</button>
-      </div>`;
-
-    if (tab === "llaves") {
-      if (!state.season) {
-        html += `<div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);">Inaugura la temporada para sortear la primera ronda de ${esc(state.settings.cupName)}.</div>`;
-      } else {
-        const roundLabels = [
-          { key: "prelim", name: "Preliminar" },
-          { key: "r16", name: "Octavos" },
-          { key: "qf", name: "Cuartos" },
-          { key: "sf", name: "Semifinales" },
-          { key: "final", name: "Final" }
-        ];
-        const cup = state.season.cup;
-        if (!selectedCupRound) {
-          const avail = roundLabels.filter((r) => cup.rounds[r.key].length > 0);
-          selectedCupRound = avail.length ? avail[avail.length - 1].key : "prelim";
-        }
-
-        html += `<div class="pill-nav-row">`;
-        roundLabels.forEach((r) => {
-          const hasData = cup.rounds[r.key].length > 0;
-          html += `<button type="button" class="pill-nav-btn ${selectedCupRound === r.key ? "active" : ""}" data-cup-round="${r.key}" ${hasData ? "" : 'style="opacity:0.4"'}>${r.name}</button>`;
-        });
-        html += `</div>`;
-
-        const ties = cup.rounds[selectedCupRound] || [];
-        if (!ties.length) {
-          html += `<div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);">Esta fase se sorteará al azar al completarse la ronda anterior.</div>`;
-        } else {
-          html += `<div class="match-list">`;
-          ties.forEach((tie) => {
-            tie.matches.forEach((m) => {
-              const tag = m.replayNumber > 0 ? `Replay ${m.replayNumber}` : (m.neutral ? "Final · Neutral" : "");
-              html += matchCardHTML(m, "cup", tag);
-            });
-          });
-          html += `</div>`;
-        }
-      }
-    } else {
-      html += renderPalmaresHTML("cup", state.settings.cupTrophy);
-    }
-
-    main.innerHTML = html;
-    main.querySelectorAll("[data-copa-sub]").forEach((btn) => {
-      btn.onclick = () => { subTabs.copa = btn.dataset.copaSub; render(null); };
-    });
-    main.querySelectorAll("[data-cup-round]").forEach((btn) => {
-      btn.onclick = () => { selectedCupRound = btn.dataset.cupRound; render(null); };
-    });
-    main.querySelectorAll("[data-open-club]").forEach((el) => {
-      el.onclick = () => { viewingClubId = el.dataset.openClub; render("right"); };
-    });
-    bindMatchCardClicks(main);
-  }
-
-  // ---- 4. SUPERCOPA (Partidos · Palmarés) ----
-  function renderSupercopa(title, subtitle, left, main) {
-    setHeaderEmblem(state.settings.supercupLogo);
-    const seasonLbl = state.season ? state.season.label : PitchEngine.formatSeason(state.startYear);
-    title.textContent = state.settings.supercupName;
-    subtitle.textContent = `Sede Neutral · Replays infinitos · ${seasonLbl}`;
-
-    const tab = subTabs.supercopa;
-    let html = `
-      <div class="segmented-bar">
-        <button type="button" class="seg-btn ${tab === "partidos" ? "active" : ""}" data-sc-sub="partidos">Edición Actual</button>
-        <button type="button" class="seg-btn ${tab === "palmares" ? "active" : ""}" data-sc-sub="palmares">Palmarés</button>
-      </div>`;
-
-    if (tab === "partidos") {
-      if (!state.season || !state.season.supercup) {
-        html += `
-          <div class="glass-surface history-card" style="text-align:center;color:var(--text-dim);line-height:1.5;">
-            <strong style="color:var(--text);display:block;margin-bottom:4px;">Inauguración en ${PitchEngine.formatSeason(PitchEngine.START_YEAR + 1)}</strong>
-            ${esc(state.settings.supercupName)} enfrenta al Campeón de ${esc(state.settings.leagueName)} contra el Campeón de ${esc(state.settings.cupName)} (o el subcampeón de Liga si hubo doblete) a finales de julio, con replays infinitos en sede neutral.
-          </div>`;
-      } else {
-        const sc = state.season.supercup;
-        html += `<div class="match-list">`;
-        sc.matches.forEach((m) => {
-          const tag = m.replayNumber > 0 ? `Replay ${m.replayNumber} · Neutral` : "Sede Neutral";
-          html += matchCardHTML(m, "supercup", tag);
-        });
-        html += `</div>`;
-      }
-    } else {
-      html += renderPalmaresHTML("supercup", state.settings.supercupTrophy);
-    }
-
-    main.innerHTML = html;
-    main.querySelectorAll("[data-sc-sub]").forEach((btn) => {
-      btn.onclick = () => { subTabs.supercopa = btn.dataset.scSub; render(null); };
-    });
-    main.querySelectorAll("[data-open-club]").forEach((el) => {
-      el.onclick = () => { viewingClubId = el.dataset.openClub; render("right"); };
-    });
-    bindMatchCardClicks(main);
-  }
-
-  // ---- 5. CLUBES & PERFIL DE CLUB ----
-  function renderClubes(title, subtitle, left, main) {
-    setHeaderEmblem(null);
-    title.textContent = "Banco de Clubes";
-    subtitle.textContent = `${state.clubs.length} registrados · ${(state.rivalries || []).length} clásico(s)`;
-    left.innerHTML = `
-      <button type="button" class="glass-pill sm" id="btn-manage-rivalries">★ Clásicos</button>
-      <button type="button" class="glass-pill primary sm" id="btn-new-club">+ Crear</button>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
     `;
-
-    if (!state.clubs.length) {
-      main.innerHTML = `
-        <div class="glass-surface onboarding-card">
-          <div style="font-size:15px;font-weight:750;margin-bottom:6px;">Banco de clubes vacío</div>
-          <div style="font-size:13px;color:var(--text-dim);margin-bottom:14px;">
-            Crea tus primeros 20 clubes desde cero. Todos inician con valoración bloqueada en <strong>50.00</strong>.
-          </div>
-          <button type="button" class="glass-pill primary" id="btn-empty-create" style="width:100%;justify-content:center;padding:11px;">
-            + Fundar primer club
-          </button>
-        </div>`;
-      document.getElementById("btn-new-club").onclick = () => openClubModal(null);
-      document.getElementById("btn-empty-create").onclick = () => openClubModal(null);
-      document.getElementById("btn-manage-rivalries").onclick = () => openRivalriesModal(null);
-      return;
-    }
-
-    const activeSet = new Set(state.activeLeagueIds);
-    const sorted = [...state.clubs].sort((a, b) => (b.rating - a.rating) || a.name.localeCompare(b.name));
-
-    let html = "";
-    sorted.forEach((club) => {
-      const inLeague = activeSet.has(club.id);
-      const exactStars = PitchEngine.formatExact(club.rating / 20);
-      html += `
-        <div class="glass-surface club-row" data-open-club="${club.id}">
-          <div class="club-row-left">
-            ${badgeHTML(club, "md")}
-            <div class="club-row-info">
-              <strong>${esc(club.name)} <span class="badge-tag ${inLeague ? "" : "bank"}">${inLeague ? "Liga" : "Banco"}</span></strong>
-              <span>${esc(club.abbr)} · ${esc(club.city)} · ${esc(club.stadiumName)}</span>
-            </div>
-          </div>
-          <div class="club-row-right">
-            <div class="club-row-rating">${PitchEngine.formatExact(club.rating)}</div>
-            <div style="font-size:11px;color:var(--gold);">${exactStars} ★</div>
-          </div>
-        </div>`;
-    });
-
-    main.innerHTML = html;
-    document.getElementById("btn-new-club").onclick = () => openClubModal(null);
-    document.getElementById("btn-manage-rivalries").onclick = () => openRivalriesModal(null);
-    main.querySelectorAll("[data-open-club]").forEach((el) => {
-      el.onclick = () => { viewingClubId = el.dataset.openClub; render("right"); };
-    });
   }
 
-  function renderClubProfile(title, subtitle, left, main) {
-    const clubs = PitchEngine.getClubsMap(state);
-    const club = clubs[viewingClubId];
-    if (!club) { viewingClubId = null; render("left"); return; }
+  /* ------------------------------------------------------------------------
+     View: Copa
+     ------------------------------------------------------------------------ */
 
-    title.textContent = club.name;
-    subtitle.textContent = `${club.abbr} · ${club.city}`;
-    left.innerHTML = `
-      <button type="button" class="glass-pill sm" id="btn-back-clubs">‹ Volver</button>
-      <button type="button" class="glass-pill sm" id="btn-edit-club">Editar</button>
-    `;
-
-    const heroBg = `background: radial-gradient(circle at 25% 10%, ${hexToRgba(club.color1, 0.48)}, transparent 58%), radial-gradient(circle at 80% 25%, ${hexToRgba(club.color2, 0.32)}, transparent 62%), rgba(20,20,26,0.82);`;
-    const exactRating = PitchEngine.formatExact(club.rating);
-    const exactStars = PitchEngine.formatExact(club.rating / 20);
-    const loyalty = PitchEngine.getLoyaltyLabel(club);
-
-    // Current Season Attendance
-    let curAttText = "Sin partidos en casa aún";
-    if (state.season && state.season.seasonAttendance && state.season.seasonAttendance[club.id]) {
-      const sa = state.season.seasonAttendance[club.id];
-      if (sa.homeMatches > 0) {
-        const avg = Math.round(sa.totalAtt / sa.homeMatches);
-        const pct = PitchEngine.cleanFloat((sa.totalAtt / sa.totalCap) * 100);
-        curAttText = `${PitchEngine.formatNumber(avg)} prom. · ${pct}% (${sa.homeMatches} PJ)`;
-      }
-    }
-
-    // 5-Season Expansion Streak Dots
-    const streak = club.streak95 || 0;
-    let dotsHTML = `<div class="streak-dots">`;
-    for (let i = 0; i < 5; i++) {
-      dotsHTML += `<span class="streak-dot ${i < streak ? "filled" : ""}"></span>`;
-    }
-    dotsHTML += `<span style="font-size:11px;color:var(--text-dim);margin-left:4px;">${streak}/5 temp. con +95%</span></div>`;
-
-    // Club Records
-    const rec = club.records || {};
-    const formatRec = (r) => {
-      if (!r) return `<div class="record-sub">Sin registro todavía.</div>`;
-      const vs = r.isHome ? `${esc(club.abbr)} ${r.gf} - ${r.ga} ${esc(r.rivalAbbr)}` : `${esc(r.rivalAbbr)} ${r.ga} - ${r.gf} ${esc(club.abbr)}`;
+  function renderCopaView() {
+    if (!state.season || !state.season.started) {
       return `
-        <div class="record-main">${vs} <span style="font-size:12px;color:var(--text-dim);font-weight:600;">(vs ${esc(r.rivalName)})</span></div>
-        <div class="record-sub">${esc(PitchEngine.formatDateES(r.dateISO))} · ${esc(r.competition)} · ${esc(r.stadium)}</div>`;
-    };
+        <div class="glass-surface onboarding-card">
+          <p style="margin:0 0 14px;color:var(--text-soft)">Inicia la Temporada ${state.seasonNumber} en Liga para generar el cuadro de Copa.</p>
+          <button class="glass-pill primary" data-nav="liga">Ir a Liga</button>
+        </div>
+      `;
+    }
 
-    // Rivalries
-    const clubRivs = PitchEngine.getClubRivalries(state, club.id);
-    let rivHTML = "";
-    if (!clubRivs.length) {
-      rivHTML = `<div class="glass-surface history-card" style="font-size:12px;color:var(--text-dim);text-align:center;">Sin clásicos registrados todavía.</div>`;
+    const tabs = [
+      { id: "rondas", label: "Eliminatorias" },
+      { id: "palmares", label: "Palmarés" },
+    ];
+
+    let bodyHtml = "";
+    if (UI.copaTab === "rondas") {
+      const rounds = state.season.copaRounds || [];
+      if (!rounds.length) {
+        bodyHtml = `<div class="glass-surface onboarding-card"><p style="margin:0;color:var(--text-dim)">No hay partidos de Copa disponibles esta temporada.</p></div>`;
+      } else {
+        if (UI.selectedCopaRound >= rounds.length) UI.selectedCopaRound = rounds.length - 1;
+        if (UI.selectedCopaRound < 0) UI.selectedCopaRound = 0;
+
+        const round = rounds[UI.selectedCopaRound];
+        const pending = round.matches.filter((m) => !m.played && m.homeId && m.awayId).length;
+
+        bodyHtml = `
+          <div class="glass-surface action-bar">
+            <div class="action-meta">
+              <strong>${esc(round.name)}</strong>
+              ${pending > 0 ? `${pending} cruce(s) pendiente(s)` : "Ronda finalizada"}
+            </div>
+            ${pending > 0
+              ? `<button class="glass-pill primary" data-action="sim-copa-round" data-round="${UI.selectedCopaRound}">▶ Simular Ronda</button>`
+              : `<span class="badge-tag gold">Completada</span>`
+            }
+          </div>
+          <div class="pill-nav-row">
+            ${rounds.map((r, idx) => `<button class="pill-nav-btn ${idx === UI.selectedCopaRound ? "active" : ""}" data-action="select-copa-round" data-round="${idx}">${esc(r.name)}</button>`).join("")}
+          </div>
+          <div class="match-list">
+            ${round.matches.map((m) => renderMatchCard(m, "copa")).join("")}
+          </div>
+        `;
+      }
     } else {
-      clubRivs.forEach((riv) => {
-        const rivalId = riv.clubAId === club.id ? riv.clubBId : riv.clubAId;
-        const rival = clubs[rivalId];
-        if (!rival) return;
-        const h2h = PitchEngine.getH2H(state, club.id, rival.id);
-        rivHTML += `
-          <div class="glass-surface rivalry-item">
-            <div class="rivalry-item-left" style="cursor:pointer;" data-open-rival="${rival.id}">
-              ${badgeHTML(rival, "sm")}
-              <div>
-                <div style="font-size:13px;font-weight:700;">${esc(rival.name)}</div>
-                <div style="font-size:11px;color:var(--gold);">★ ${esc(riv.name)} ${riv.organic ? `<span class="badge-tag purple">Orgánico</span>` : ""}</div>
-              </div>
-            </div>
-            <div style="text-align:right;font-size:11px;font-variant-numeric:tabular-nums;">
-              <strong>${h2h.aWins}G - ${h2h.draws}E - ${h2h.bWins}P</strong>
-              <div style="color:var(--text-dim);">${h2h.aGoalsFor} GF · ${h2h.aGoalsAgainst} GC</div>
-            </div>
-          </div>`;
-      });
+      bodyHtml = renderPalmaresSection("copa");
     }
 
-    // Identity History
-    const idHist = club.identityHistory || [];
-    let idHistHTML = "";
-    if (!idHist.length) {
-      idHistHTML = `<div class="glass-surface history-card" style="font-size:12px;color:var(--text-dim);text-align:center;">Sin cambios de nombre o escudo registrados.</div>`;
+    return `
+      <div class="segmented-bar">
+        ${tabs.map((t) => `<button class="seg-btn ${UI.copaTab === t.id ? "active" : ""}" data-subtab="copa" data-val="${t.id}">${t.label}</button>`).join("")}
+      </div>
+      ${bodyHtml}
+    `;
+  }
+
+  /* ------------------------------------------------------------------------
+     View: Supercopa
+     ------------------------------------------------------------------------ */
+
+  function renderSupercopaView() {
+    const tabs = [
+      { id: "final", label: "Final" },
+      { id: "palmares", label: "Palmarés" },
+    ];
+
+    let bodyHtml = "";
+    if (UI.supercopaTab === "final") {
+      const match = state.season ? state.season.supercopaMatch : null;
+      if (!match) {
+        bodyHtml = `
+          <div class="glass-surface onboarding-card">
+            <div class="badge-tag purple">Supercopa</div>
+            <p style="margin:12px 0 0;font-size:13.5px;color:var(--text-soft)">
+              La Supercopa se disputa a partir de la Temporada 2 entre el campeón de Liga y el campeón de Copa de la campaña anterior.
+            </p>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="glass-surface action-bar">
+            <div class="action-meta">
+              <strong>Final · Temporada ${state.seasonNumber}</strong>
+              Partido único en estadio neutral
+            </div>
+            ${!match.played
+              ? `<button class="glass-pill primary" data-action="sim-match" data-comp="supercopa" data-match-id="${esc(match.id)}">▶ Jugar Final</button>`
+              : `<span class="badge-tag gold">Disputada</span>`
+            }
+          </div>
+          <div class="match-list">
+            ${renderMatchCard(match, "supercopa")}
+          </div>
+        `;
+      }
     } else {
-      idHist.forEach((entry, idx) => {
-        const prevSnap = { name: entry.prevName, abbr: entry.prevAbbr, color1: entry.prevColor1, color2: entry.prevColor2, crest: entry.prevCrest };
-        const nextSnap = { name: entry.newName, abbr: entry.newAbbr, color1: entry.newColor1, color2: entry.newColor2, crest: entry.newCrest };
-        idHistHTML += `
-          <div class="glass-surface identity-entry">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:12px;">${esc(entry.season)}</strong>
-              <span class="badge-tag bank">${esc(entry.changes.join(" · "))}</span>
-            </div>
-            <div class="identity-compare">
-              <div class="identity-side">
-                ${badgeHTML(prevSnap, "sm", "tappable", `data-hist-idx="${idx}" data-hist-side="prev"`)}
-                <div><div style="font-weight:650;">${esc(entry.prevName)}</div><div style="font-size:10px;color:var(--text-dim);">${esc(entry.prevAbbr)}</div></div>
-              </div>
-              <span class="identity-arrow">→</span>
-              <div class="identity-side">
-                ${badgeHTML(nextSnap, "sm", "tappable", `data-hist-idx="${idx}" data-hist-side="next"`)}
-                <div><div style="font-weight:650;">${esc(entry.newName)}</div><div style="font-size:10px;color:var(--text-dim);">${esc(entry.newAbbr)}</div></div>
-              </div>
-            </div>
-          </div>`;
-      });
+      bodyHtml = renderPalmaresSection("supercopa");
     }
 
-    // Stadium History
-    const stHist = club.stadiumHistory || [];
-    let stHistHTML = "";
-    if (stHist.length) {
-      stHistHTML += `<div class="section-label">Historial de Estadio</div>`;
-      stHist.forEach((st) => {
-        stHistHTML += `
-          <div class="glass-surface history-card" style="padding:11px 14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:12.5px;">${esc(st.season)} · ${esc(st.stadiumName)}</strong>
-              <span class="badge-tag ${st.type === "auto" ? "" : "blue"}">${st.type === "auto" ? "Ampliación Auto" : "Obra Manual"}</span>
-            </div>
-            <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">
-              ${PitchEngine.formatNumber(st.prevCapacity)} → <strong style="color:var(--text);">${PitchEngine.formatNumber(st.newCapacity)}</strong> · ${esc(st.note)}
-            </div>
-          </div>`;
-      });
+    return `
+      <div class="segmented-bar">
+        ${tabs.map((t) => `<button class="seg-btn ${UI.supercopaTab === t.id ? "active" : ""}" data-subtab="supercopa" data-val="${t.id}">${t.label}</button>`).join("")}
+      </div>
+      ${bodyHtml}
+    `;
+  }
+
+  /* ------------------------------------------------------------------------
+     Palmarés Shared Section
+     ------------------------------------------------------------------------ */
+
+  function renderPalmaresSection(comp) {
+    const data = PitchEngine.getPalmares(state, comp);
+    const trophyKey = comp === "liga" ? "ligaTrophy" : comp === "copa" ? "copaTrophy" : "supercopaTrophy";
+    const trophySrc = state.media[trophyKey];
+
+    if (!data.ranking.length) {
+      return `
+        <div class="glass-surface onboarding-card">
+          <p style="margin:0;color:var(--text-dim)">Aún no hay campeones registrados en esta competición.</p>
+        </div>
+      `;
     }
 
-    const s = state.settings;
-    const trophyTag = (img) => img ? `<img class="trophy-icon-sm" src="${img}" alt="" />` : "🏆";
+    return `
+      <div class="section-label">Cuadro de Honor</div>
+      <div class="glass-surface" style="overflow:hidden;margin-bottom:14px">
+        ${data.ranking.map((row, idx) => {
+          const club = PitchEngine.getClubById(state, row.clubId);
+          const runnerOnly = row.titles === 0;
+          return `
+            <div class="palmares-row ${runnerOnly ? "runner-only" : ""}" data-open-club="${row.clubId}">
+              <div class="palmares-left">
+                <div class="palmares-rank">${runnerOnly ? "–" : idx + 1}</div>
+                ${renderClubBadge(club, runnerOnly ? "xs" : "sm")}
+                <div class="palmares-info">
+                  <div class="palmares-club-name">${esc(club ? club.name : "Club")}</div>
+                  ${row.titleYears.length ? `<div class="palmares-years">T${row.titleYears.join(", T")}</div>` : ""}
+                  ${row.runnerYears.length ? `<div class="palmares-runner-years">Subcampeón: T${row.runnerYears.join(", T")}</div>` : ""}
+                </div>
+              </div>
+              <div class="palmares-counts">
+                ${!runnerOnly ? `
+                  <div class="palmares-titles-box">
+                    ${trophySrc ? `<img class="palmares-trophy-mini" src="${trophySrc}" alt="">` : `<span style="font-size:17px">🏆</span>`}
+                    <span class="palmares-titles-num">${row.titles}</span>
+                  </div>
+                ` : ""}
+                <div class="palmares-sub-box">
+                  <div class="palmares-sub-num">${row.runnersUp}</div>
+                  <div class="palmares-sub-lbl">Sub</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
 
-    main.innerHTML = `
-      <section class="glass-surface profile-hero" style="${heroBg}">
-        ${badgeHTML(club, "lg", "tappable", `id="profile-main-badge"`)}
-        <div class="profile-badge-hint">Toca el escudo para verlo en bloque de vidrio</div>
-        <h2>${esc(club.name)}</h2>
-        <div class="profile-meta-pill">${esc(club.abbr)} · ${esc(club.city)}</div>
-        <div class="foundation-line">Club fundado en ${club.founded} como ${esc(club.originalName || club.name)}</div>
-      </section>
+      <div class="section-label">Ediciones</div>
+      <div class="glass-surface" style="overflow:hidden">
+        ${data.editions.slice().reverse().map((ed) => {
+          const champ = PitchEngine.getClubById(state, ed.championId);
+          const runner = PitchEngine.getClubById(state, ed.runnerUpId);
+          return `
+            <div class="edition-row">
+              <span class="badge-tag gold">T${ed.season}</span>
+              <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
+                ${renderClubBadge(champ, "xs")}
+                <strong style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(champ ? champ.name : "Campeón")}</strong>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-dim);text-align:right">
+                ${ed.score ? `<div>${esc(ed.score)}</div>` : ""}
+                <div>Sub: ${esc(runner ? runner.abbr : "–")}</div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
 
-      <section class="glass-surface rating-card">
+  /* ------------------------------------------------------------------------
+     View: Clubs List & Club Profile
+     ------------------------------------------------------------------------ */
+
+  function renderClubsView() {
+    const active = state.clubs.filter((c) => c.inLeague).sort((a, b) => b.rating - a.rating);
+    const bank = state.clubs.filter((c) => !c.inLeague).sort((a, b) => b.rating - a.rating);
+
+    const renderList = (list) => list.map((c) => `
+      <div class="glass-surface club-row" data-open-club="${c.id}">
+        <div class="club-row-left">
+          ${renderClubBadge(c, "sm")}
+          <div class="club-row-info">
+            <strong>
+              ${esc(c.name)}
+              <span class="badge-tag ${c.inLeague ? "" : "bank"}">${c.inLeague ? "Liga" : "Banco"}</span>
+            </strong>
+            <span>${esc(c.abbr)} · ${esc(c.stadium || "Sin estadio")} (${formatNumber(c.capacity)})</span>
+          </div>
+        </div>
+        <div class="club-row-right">
+          <div class="club-row-rating">${Math.round(c.rating)}</div>
+          <div style="font-size:10.5px;color:var(--text-dim)">OVR</div>
+        </div>
+      </div>
+    `).join("");
+
+    return `
+      <div class="glass-surface action-bar">
+        <div class="action-meta">
+          <strong>Directorio de Clubes</strong>
+          ${active.length} en Liga · ${bank.length} en Banco
+        </div>
+        <button class="glass-pill primary" data-action="open-club-form">+ Nuevo</button>
+      </div>
+
+      <div class="section-label">Primera División (${active.length})</div>
+      ${active.length ? renderList(active) : `<div class="glass-surface onboarding-card"><p style="margin:0;color:var(--text-dim)">No hay clubes en Liga.</p></div>`}
+
+      ${bank.length ? `<div class="section-label">Banco de Clubes (${bank.length})</div>${renderList(bank)}` : ""}
+    `;
+  }
+
+  function renderClubProfileView() {
+    const stats = PitchEngine.getClubProfileStats(state, UI.selectedClubId);
+    if (!stats || !stats.club) {
+      return `<div class="glass-surface onboarding-card"><p>Club no encontrado.</p></div>`;
+    }
+
+    const c = stats.club;
+    const stars = PitchEngine.ratingToStars(c.rating);
+    const streak = c.expansionStreak || 0;
+    const canSwap = !state.season || !state.season.started;
+
+    const trophyImg = (key) => state.media[key]
+      ? `<img class="trophy-icon-sm" src="${state.media[key]}" alt="">`
+      : "🏆";
+
+    return `
+      <div class="glass-surface profile-hero" style="background:linear-gradient(160deg, ${hexToRgba(c.colorPrimary, 0.28)} 0%, rgba(22,22,28,0.82) 70%)">
+        <div class="tappable" data-lightbox-club="${c.id}">
+          ${renderClubBadge(c, "lg")}
+        </div>
+        <div class="profile-badge-hint">Toca el escudo para verlo en cristal</div>
+        <h2>${esc(c.name)}</h2>
+        <div class="profile-meta-pill">
+          <span>${esc(c.abbr)}</span>
+          <span>·</span>
+          <span>${c.inLeague ? "Primera División" : "Banco de Clubes"}</span>
+        </div>
+        <div class="foundation-line">
+          Fundado en ${esc(c.founded || "2027")} · ${esc(c.stadium || "Estadio Municipal")} (${formatNumber(c.capacity)})
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center">
+          <button class="glass-pill sm" data-action="open-club-form" data-club-id="${c.id}">✏️ Editar</button>
+          <button class="glass-pill sm" data-action="open-rivalry-form" data-club-id="${c.id}">🔥 Rivalidad</button>
+          ${canSwap ? `<button class="glass-pill sm" data-action="toggle-division" data-club-id="${c.id}">${c.inLeague ? "Mover a Banco" : "Subir a Liga"}</button>` : ""}
+        </div>
+      </div>
+
+      <div class="glass-surface rating-card">
         <div>
-          <span class="rating-big">${exactRating}</span>
-          <span class="rating-denom"> / 100</span>
-          <div style="font-size:12px;color:var(--text-dim);margin-top:3px;">Valoración Media</div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim)">Valoración Global</div>
+          <div><span class="rating-big">${Math.round(c.rating)}</span> <span class="rating-denom">/ 100</span></div>
         </div>
         <div class="rating-stars-col">
-          ${starsHTML(club.rating)}
-          <span class="rating-stars-text">${exactStars} ★</span>
+          ${renderStars(stars)}
+          <span class="rating-stars-text">${stars.toFixed(1)} ★</span>
         </div>
-      </section>
+      </div>
 
-      <div class="section-label">Palmarés</div>
       <div class="stats-grid-3">
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${trophyTag(s.leagueTrophy)} Liga</div>
-          <div class="stat-card-value">${club.leagueTitles}</div>
-          <div class="stat-card-sub">Subc.: ${club.leagueRunnersUp}</div>
+          <div class="stat-card-title">${trophyImg("ligaTrophy")} Liga</div>
+          <div class="stat-card-value">${stats.titles.liga}</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${trophyTag(s.cupTrophy)} Copa</div>
-          <div class="stat-card-value">${club.cupTitles}</div>
-          <div class="stat-card-sub">Subc.: ${club.cupRunnersUp}</div>
+          <div class="stat-card-title">${trophyImg("copaTrophy")} Copa</div>
+          <div class="stat-card-value">${stats.titles.copa}</div>
         </div>
         <div class="glass-surface stat-card">
-          <div class="stat-card-title">${trophyTag(s.supercupTrophy)} Supercopa</div>
-          <div class="stat-card-value">${club.supercupTitles || 0}</div>
-          <div class="stat-card-sub">Subc.: ${club.supercupRunnersUp || 0}</div>
+          <div class="stat-card-title">${trophyImg("supercopaTrophy")} Super</div>
+          <div class="stat-card-value">${stats.titles.supercopa}</div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="glass-surface stat-card">
+          <div class="stat-card-title">Balance Histórico</div>
+          <div class="stat-card-value">${stats.totals.g}-${stats.totals.e}-${stats.totals.p}</div>
+          <div class="stat-card-sub">${stats.totals.pj} partidos jugados</div>
+        </div>
+        <div class="glass-surface stat-card">
+          <div class="stat-card-title">Goles</div>
+          <div class="stat-card-value">${stats.totals.gf} : ${stats.totals.gc}</div>
+          <div class="stat-card-sub">Dif. ${stats.totals.gf - stats.totals.gc >= 0 ? "+" : ""}${stats.totals.gf - stats.totals.gc}</div>
         </div>
       </div>
 
       <div class="glass-surface stat-wide">
         <div>
-          <div class="stat-card-title">Dobletes Históricos (Liga + Copa)</div>
-          <div class="stat-card-value">${club.doubles}</div>
+          <div class="stat-card-title">🏟️ ${esc(c.stadium || "Estadio")}</div>
+          <div style="font-size:15px;font-weight:800;margin-top:3px">${formatNumber(c.capacity)} espectadores</div>
+          <div class="stat-card-sub">Racha Top-4 para ampliación (${streak}/5 temp.)</div>
         </div>
-        <div style="font-size:26px;">👑</div>
-      </div>
-
-      <div class="section-label">Estadio y Afición</div>
-      <div class="glass-surface history-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-          <div>
-            <div style="font-size:15px;font-weight:800;">🏟️ ${esc(club.stadiumName)}</div>
-            <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">
-              Capacidad: <strong style="color:var(--text);">${PitchEngine.formatNumber(club.stadiumCapacity)}</strong> ${club.stadiumCapacity >= PitchEngine.MAX_STADIUM_CAPACITY ? "(Tope máximo)" : ""}
-            </div>
-          </div>
-          <span class="badge-tag ${loyalty.cls}">Afición ${loyalty.text}</span>
+        <div class="streak-dots">
+          ${[0, 1, 2, 3, 4].map((i) => `<span class="streak-dot ${i < streak ? "filled" : ""}"></span>`).join("")}
         </div>
-        <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:12.5px;">
-          <div><strong>Temporada actual:</strong> ${curAttText}</div>
-          <div style="margin-top:6px;">
-            <span style="font-size:11px;color:var(--text-dim);">Progreso para ampliación automática (+20%):</span>
-            ${dotsHTML}
-          </div>
-        </div>
-        ${club.bestAttendanceSeason ? `
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:var(--text-soft);">
-            <div>📈 <strong>Mejor temporada en asistencia:</strong> ${esc(club.bestAttendanceSeason.season)} · ${PitchEngine.formatNumber(club.bestAttendanceSeason.avgAtt)} prom. (${club.bestAttendanceSeason.pct}%)</div>
-          </div>` : ""}
-        ${club.bestAttendanceMatch ? `
-          <div style="margin-top:6px;font-size:12px;color:var(--text-dim);">
-            🎟️ <strong>Récord en un partido:</strong> ${PitchEngine.formatNumber(club.bestAttendanceMatch.attendance)} (${club.bestAttendanceMatch.pct}%) vs ${esc(club.bestAttendanceMatch.rivalAbbr)} · ${esc(PitchEngine.formatDateES(club.bestAttendanceMatch.dateISO))}
-          </div>` : ""}
       </div>
 
       <div class="section-label">Récords del Club</div>
-      <div class="glass-surface record-row"><div class="record-label">Primer Partido Oficial</div>${formatRec(rec.firstMatch)}</div>
-      <div class="glass-surface record-row"><div class="record-label">Mayor Goleada a Favor</div>${formatRec(rec.biggestWin)}</div>
-      <div class="glass-surface record-row"><div class="record-label">Mayor Goleada en Contra</div>${formatRec(rec.heaviestDefeat)}</div>
-
-      <div class="section-header-row">
-        <span class="section-label">Clásicos y Rivalidades</span>
-        <button type="button" class="glass-pill sm" id="btn-add-club-rivalry">+ Clásico</button>
+      <div class="glass-surface record-row">
+        <div class="record-label">Mayor Victoria</div>
+        <div class="record-main">${stats.bestWin ? esc(stats.bestWin.text) : "Sin registros"}</div>
+        ${stats.bestWin ? `<div class="record-sub">${esc(stats.bestWin.meta)}</div>` : ""}
       </div>
-      ${rivHTML}
+      <div class="glass-surface record-row">
+        <div class="record-label">Peor Derrota</div>
+        <div class="record-main">${stats.worstLoss ? esc(stats.worstLoss.text) : "Sin registros"}</div>
+        ${stats.worstLoss ? `<div class="record-sub">${esc(stats.worstLoss.meta)}</div>` : ""}
+      </div>
 
-      <div class="section-label">Historial de Escudo y Nombre</div>
-      ${idHistHTML}
-      ${stHistHTML}
+      ${stats.rivalries.length ? `
+        <div class="section-label">Rivalidades</div>
+        ${stats.rivalries.map((rv) => {
+          const otherId = rv.clubA === c.id ? rv.clubB : rv.clubA;
+          const other = PitchEngine.getClubById(state, otherId);
+          return `
+            <div class="glass-surface rivalry-item">
+              <div class="rivalry-item-left" data-open-club="${otherId}" style="cursor:pointer">
+                ${renderClubBadge(other, "xs")}
+                <div>
+                  <div style="font-size:13.5px;font-weight:750">${esc(rv.name)}</div>
+                  <div style="font-size:11.5px;color:var(--text-dim)">vs ${esc(other ? other.name : "Rival")}</div>
+                </div>
+              </div>
+              <button class="glass-pill sm danger" data-action="remove-rivalry" data-rivalry-id="${esc(rv.id)}">✕</button>
+            </div>
+          `;
+        }).join("")}
+      ` : ""}
+
+      ${c.identityHistory && c.identityHistory.length ? `
+        <div class="section-label">Historial de Identidad</div>
+        ${c.identityHistory.slice().reverse().map((h) => `
+          <div class="glass-surface identity-entry">
+            <div style="font-size:11px;color:var(--text-dim)">Temporada ${h.season}</div>
+            <div class="identity-compare">
+              <div class="identity-side">
+                ${renderClubBadge(h.before, "xs")}
+                <span>${esc(h.before.name)}</span>
+              </div>
+              <span class="identity-arrow">→</span>
+              <div class="identity-side" style="justify-content:flex-end">
+                <span>${esc(h.after.name)}</span>
+                ${renderClubBadge(h.after, "xs")}
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      ` : ""}
+
+      ${stats.history.length ? `
+        <div class="section-label">Historial por Temporada</div>
+        ${stats.history.slice().reverse().map((h) => `
+          <div class="glass-surface history-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong>Temporada ${h.season}</strong>
+              <span class="badge-tag ${h.pos === 1 ? "gold" : "blue"}">#${h.pos} Liga</span>
+            </div>
+            <div class="history-row">
+              <span style="color:var(--text-dim)">${h.pts} pts · ${h.g}G ${h.e}E ${h.p}P</span>
+              <span>Copa: ${esc(h.copaStage || "–")}</span>
+            </div>
+          </div>
+        `).join("")}
+      ` : ""}
     `;
+  }
 
-    document.getElementById("btn-back-clubs").onclick = () => { viewingClubId = null; render("left"); };
-    document.getElementById("btn-edit-club").onclick = () => openClubModal(club);
-    document.getElementById("btn-add-club-rivalry").onclick = () => openRivalriesModal(club.id);
-    document.getElementById("profile-main-badge").onclick = () => {
-      openCrestFullscreen({ ...club, subtitle: `${club.abbr} · ${club.city} · Fundado ${club.founded}` });
-    };
-    main.querySelectorAll("[data-open-rival]").forEach((el) => {
-      el.onclick = () => { viewingClubId = el.dataset.openRival; render("right"); };
+  /* ------------------------------------------------------------------------
+     View: Ajustes (Settings & Media)
+     ------------------------------------------------------------------------ */
+
+  function renderAjustesView() {
+    return `
+      <div class="section-label">Logos y Trofeos Personalizados</div>
+      <div class="media-grid">
+        ${MEDIA_SLOTS.map((slot) => {
+          const src = state.media[slot.key];
+          return `
+            <div class="glass-surface media-slot-card">
+              <div class="media-preview-box tappable" data-lightbox-media="${slot.key}" data-lightbox-title="${esc(slot.title)}" data-lightbox-fallback="${slot.fallback}">
+                ${src ? `<img src="${src}" alt="${esc(slot.title)}">` : `<span style="font-size:28px">${slot.fallback}</span>`}
+              </div>
+              <div class="media-slot-title">${esc(slot.title)}</div>
+              <div class="media-slot-actions">
+                <label class="glass-pill sm" style="cursor:pointer">
+                  Subir
+                  <input type="file" accept="image/*" data-media-upload="${slot.key}" style="display:none">
+                </label>
+                ${src ? `<button class="glass-pill sm danger" data-action="clear-media" data-media-key="${slot.key}">✕</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="section-label">Nombres de Competiciones</div>
+      <div class="glass-surface" style="padding:14px;margin-bottom:14px">
+        <div class="form-group">
+          <label>Nombre de la Liga</label>
+          <input class="form-input" id="meta-liga-name" value="${esc(state.meta.ligaName || "Liga Nacional")}">
+        </div>
+        <div class="form-group">
+          <label>Nombre de la Copa</label>
+          <input class="form-input" id="meta-copa-name" value="${esc(state.meta.copaName || "Copa Nacional")}">
+        </div>
+        <div class="form-group">
+          <label>Nombre de la Supercopa</label>
+          <input class="form-input" id="meta-supercopa-name" value="${esc(state.meta.supercopaName || "Supercopa")}">
+        </div>
+        <button class="glass-pill primary" data-action="save-meta">Guardar Nombres</button>
+      </div>
+
+      <div class="section-label">Respaldo y Reinicio</div>
+      <div class="glass-surface" style="padding:14px;display:flex;flex-wrap:wrap;gap:8px">
+        <button class="glass-pill" data-action="export-json">⬇ Exportar JSON</button>
+        <label class="glass-pill" style="cursor:pointer">
+          ⬆ Importar JSON
+          <input type="file" accept="application/json" id="import-json-input" style="display:none">
+        </label>
+        <button class="glass-pill danger" data-action="reset-all">🗑 Reiniciar Todo</button>
+      </div>
+    `;
+  }
+
+  /* ------------------------------------------------------------------------
+     Modals (H2H, Club Form, Rivalry Form) & Lightbox
+     ------------------------------------------------------------------------ */
+
+  function openModal(html) {
+    els.modalSheet.innerHTML = html;
+    els.modalOverlay.classList.remove("hidden");
+  }
+
+  function closeModal() {
+    els.modalOverlay.classList.add("hidden");
+    els.modalSheet.innerHTML = "";
+  }
+
+  function openH2HModal(comp, matchId) {
+    const match = findMatch(comp, matchId);
+    if (!match || !match.homeId || !match.awayId) return;
+
+    const home = PitchEngine.getClubById(state, match.homeId);
+    const away = PitchEngine.getClubById(state, match.awayId);
+    const h2h = PitchEngine.getH2H(state, home.id, away.id);
+    const rivalry = PitchEngine.getRivalry(state, home.id, away.id);
+
+    const total = Math.max(1, h2h.total);
+    const pA = Math.round((h2h.winsA / total) * 100);
+    const pD = Math.round((h2h.draws / total) * 100);
+    const pB = Math.max(0, 100 - pA - pD);
+
+    const heroBg = `linear-gradient(100deg, ${hexToRgba(home.colorPrimary, 0.3)} 0%, rgba(20,20,28,0.85) 50%, ${hexToRgba(away.colorPrimary, 0.3)} 100%)`;
+
+    openModal(`
+      <div class="modal-header">
+        <h3>${rivalry ? `🔥 ${esc(rivalry.name)}` : "Cara a Cara (H2H)"}</h3>
+        <button class="glass-pill sm" data-action="close-modal">✕</button>
+      </div>
+
+      <div class="h2h-hero" style="background:${heroBg}">
+        <div class="match-side" data-open-club="${home.id}" style="cursor:pointer">
+          ${renderClubBadge(home, "md")}
+          <div class="match-abbr">${esc(home.abbr)}</div>
+          <div class="match-name">${esc(home.name)}</div>
+        </div>
+        <div class="h2h-hero-score">
+          ${match.played ? `${match.homeGoals} - ${match.awayGoals}` : "vs"}
+        </div>
+        <div class="match-side" data-open-club="${away.id}" style="cursor:pointer">
+          ${renderClubBadge(away, "md")}
+          <div class="match-abbr">${esc(away.abbr)}</div>
+          <div class="match-name">${esc(away.name)}</div>
+        </div>
+      </div>
+
+      ${!match.played ? `
+        <div style="text-align:center;margin-bottom:14px">
+          <button class="glass-pill primary" data-action="sim-match-modal" data-comp="${comp}" data-match-id="${esc(match.id)}">⚽ Simular Partido Ahora</button>
+        </div>
+      ` : ""}
+
+      <div class="glass-surface" style="padding:14px;margin-bottom:12px">
+        <div style="font-size:12px;color:var(--text-dim);text-align:center">
+          ${h2h.total} enfrentamiento(s) oficiales
+        </div>
+        <div class="h2h-bar-wrap">
+          <div class="h2h-seg" style="width:${pA}%;background:${home.colorPrimary || "var(--accent)"}"></div>
+          <div class="h2h-seg" style="width:${pD}%;background:var(--gray-draw)"></div>
+          <div class="h2h-seg" style="width:${pB}%;background:${away.colorPrimary || "var(--red)"}"></div>
+        </div>
+        <div class="h2h-tri">
+          <div><strong>${h2h.winsA}</strong><span>${esc(home.abbr)}</span></div>
+          <div><strong>${h2h.draws}</strong><span>Empates</span></div>
+          <div><strong>${h2h.winsB}</strong><span>${esc(away.abbr)}</span></div>
+        </div>
+        <div class="h2h-goals-grid">
+          <div class="glass-surface stat-card" style="text-align:center">
+            <div class="stat-card-title" style="justify-content:center">Goles ${esc(home.abbr)}</div>
+            <div class="stat-card-value">${h2h.goalsA}</div>
+          </div>
+          <div class="glass-surface stat-card" style="text-align:center">
+            <div class="stat-card-title" style="justify-content:center">Goles ${esc(away.abbr)}</div>
+            <div class="stat-card-value">${h2h.goalsB}</div>
+          </div>
+        </div>
+      </div>
+
+      ${h2h.recent.length ? `
+        <div class="section-label" style="margin-top:8px">Últimos Partidos</div>
+        ${h2h.recent.slice(0, 6).map((m) => {
+          const hC = PitchEngine.getClubById(state, m.homeId);
+          const aC = PitchEngine.getClubById(state, m.awayId);
+          return `
+            <div class="h2h-recent-item">
+              <span style="color:var(--text-dim)">T${m.season} · ${esc(m.comp.toUpperCase())}</span>
+              <strong>${esc(hC ? hC.abbr : "?")} ${m.homeGoals} - ${m.awayGoals} ${esc(aC ? aC.abbr : "?")}</strong>
+            </div>
+          `;
+        }).join("")}
+      ` : ""}
+    `);
+  }
+
+  function openClubFormModal(clubId) {
+    const existing = clubId ? PitchEngine.getClubById(state, clubId) : null;
+    const isEdit = !!existing;
+
+    openModal(`
+      <div class="modal-header">
+        <h3>${isEdit ? "Editar Club" : "Crear Nuevo Club"}</h3>
+        <button class="glass-pill sm" data-action="close-modal">✕</button>
+      </div>
+      <form id="club-form" data-club-id="${isEdit ? existing.id : ""}">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nombre del Club</label>
+            <input class="form-input" name="name" required maxlength="32" value="${esc(existing ? existing.name : "")}" placeholder="Ej. Atlético Norte">
+          </div>
+          <div class="form-group">
+            <label>Siglas (3-4 letras)</label>
+            <input class="form-input" name="abbr" required maxlength="4" value="${esc(existing ? existing.abbr : "")}" placeholder="ATN">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Estadio</label>
+            <input class="form-input" name="stadium" maxlength="34" value="${esc(existing ? existing.stadium : "")}" placeholder="Estadio Central">
+          </div>
+          <div class="form-group">
+            <label>Capacidad</label>
+            <input class="form-input" type="number" name="capacity" min="3000" max="150000" step="500" value="${existing ? existing.capacity : 25000}">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Color Primario</label>
+            <div class="color-picker-wrap">
+              <input type="color" name="colorPrimary" value="${existing ? existing.colorPrimary : "#0a84ff"}">
+              <span style="font-size:12px;color:var(--text-dim)">Principal</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Color Secundario</label>
+            <div class="color-picker-wrap">
+              <input type="color" name="colorSecondary" value="${existing ? existing.colorSecondary : "#1c1c28"}">
+              <span style="font-size:12px;color:var(--text-dim)">Secundario</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Año de Fundación</label>
+            <input class="form-input" type="number" name="founded" min="1850" max="2099" value="${existing ? existing.founded : 2027}">
+          </div>
+          <div class="form-group">
+            <label>Valoración Inicial (40-95)</label>
+            ${isEdit
+              ? `<div class="locked-rating-box"><span>${Math.round(existing.rating)} OVR</span><span style="font-size:11px;color:var(--text-dim)">🔒 Dinámica</span></div>`
+              : `<input class="form-input" type="number" name="rating" min="40" max="95" value="72">`
+            }
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Escudo (PNG transparente recomendado)</label>
+          <input class="form-input" type="file" name="crestFile" accept="image/*">
+        </div>
+
+        ${!isEdit ? `
+          <div class="form-group">
+            <label>Destino</label>
+            <select class="form-input" name="inLeague">
+              <option value="true" selected>Primera División (Liga)</option>
+              <option value="false">Banco de Clubes</option>
+            </select>
+          </div>
+        ` : ""}
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+          <button type="button" class="glass-pill" data-action="close-modal">Cancelar</button>
+          <button type="submit" class="glass-pill primary">${isEdit ? "Guardar Cambios" : "Crear Club"}</button>
+        </div>
+      </form>
+    `);
+  }
+
+  function openRivalryFormModal(clubId) {
+    const club = PitchEngine.getClubById(state, clubId);
+    if (!club) return;
+    const others = state.clubs.filter((c) => c.id !== club.id);
+    if (!others.length) return;
+
+    openModal(`
+      <div class="modal-header">
+        <h3>Nueva Rivalidad</h3>
+        <button class="glass-pill sm" data-action="close-modal">✕</button>
+      </div>
+      <form id="rivalry-form" data-club-a="${club.id}">
+        <div class="form-group">
+          <label>Rival de ${esc(club.name)}</label>
+          <select class="form-input" name="clubB" required>
+            ${others.map((o) => `<option value="${o.id}">${esc(o.name)} (${esc(o.abbr)})</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nombre del Clásico / Derbi</label>
+          <input class="form-input" name="name" required maxlength="36" placeholder="Ej. El Clásico del Norte">
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+          <button type="button" class="glass-pill" data-action="close-modal">Cancelar</button>
+          <button type="submit" class="glass-pill primary">Guardar Rivalidad</button>
+        </div>
+      </form>
+    `);
+  }
+
+  function openLightbox({ title, subtitle, imgSrc, fallbackText, c1, c2 }) {
+    const grad = `linear-gradient(135deg, ${c1 || "#0a84ff"}, ${c2 || "#1c1c28"})`;
+    els.lightboxContent.innerHTML = `
+      <div class="lightbox-glass-slab ${imgSrc ? "" : "no-crest"}">
+        <span class="slab-color-refract" style="background:${grad}"></span>
+        ${imgSrc
+          ? `<img src="${imgSrc}" alt="${esc(title)}">`
+          : `<span style="position:relative;z-index:2;font-size:64px;font-weight:850;color:#fff;text-shadow:0 6px 18px rgba(0,0,0,0.55)">${esc(fallbackText || "")}</span>`
+        }
+      </div>
+      <h3 class="lightbox-title">${esc(title || "")}</h3>
+      <p class="lightbox-sub">${esc(subtitle || "")}</p>
+      <button class="glass-pill" data-action="close-lightbox">Cerrar</button>
+    `;
+    els.lightboxOverlay.classList.remove("hidden");
+  }
+
+  function closeLightbox() {
+    els.lightboxOverlay.classList.add("hidden");
+    els.lightboxContent.innerHTML = "";
+  }
+
+  function findMatch(comp, matchId) {
+    if (!state.season) return null;
+    if (comp === "liga") {
+      for (const r of state.season.ligaRounds || []) {
+        const m = r.find((x) => x.id === matchId);
+        if (m) return m;
+      }
+    } else if (comp === "copa") {
+      for (const r of state.season.copaRounds || []) {
+        const m = r.matches.find((x) => x.id === matchId);
+        if (m) return m;
+      }
+    } else if (comp === "supercopa") {
+      if (state.season.supercopaMatch && state.season.supercopaMatch.id === matchId) {
+        return state.season.supercopaMatch;
+      }
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------------------
+     Main Render
+     ------------------------------------------------------------------------ */
+
+  function render() {
+    renderHeader();
+
+    let html = "";
+    if (UI.view === "liga") html = renderLigaView();
+    else if (UI.view === "copa") html = renderCopaView();
+    else if (UI.view === "supercopa") html = renderSupercopaView();
+    else if (UI.view === "clubs") html = renderClubsView();
+    else if (UI.view === "club-profile") html = renderClubProfileView();
+    else if (UI.view === "ajustes") html = renderAjustesView();
+
+    const animClass = UI.slideDir === "left" ? "view-slide-left" : "view-slide-right";
+    els.mainContent.innerHTML = `<div class="${animClass}">${html}</div>`;
+  }
+
+  /* ------------------------------------------------------------------------
+     Event Delegation
+     ------------------------------------------------------------------------ */
+
+  function bindEvents() {
+    els.navBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setNavOpen(!UI.navOpen);
     });
-    main.querySelectorAll("[data-hist-idx]").forEach((el) => {
-      el.onclick = () => {
-        const entry = idHist[Number(el.dataset.histIdx)];
-        const isPrev = el.dataset.histSide === "prev";
-        openCrestFullscreen({
-          name: isPrev ? entry.prevName : entry.newName,
-          abbr: isPrev ? entry.prevAbbr : entry.newAbbr,
-          color1: isPrev ? entry.prevColor1 : entry.newColor1,
-          color2: isPrev ? entry.prevColor2 : entry.newColor2,
-          crest: isPrev ? entry.prevCrest : entry.newCrest,
-          subtitle: isPrev ? `Escudo anterior · Antes de ${entry.season}` : `Escudo actualizado · ${entry.season}`
+
+    els.navBackdrop.addEventListener("click", () => setNavOpen(false));
+
+    els.modalOverlay.addEventListener("click", (e) => {
+      if (e.target === els.modalOverlay) closeModal();
+    });
+
+    els.lightboxOverlay.addEventListener("click", (e) => {
+      if (e.target === els.lightboxOverlay) closeLightbox();
+    });
+
+    document.addEventListener("click", (e) => {
+      const target = e.target;
+
+      // Nav menu item
+      const navEl = target.closest("[data-nav]");
+      if (navEl) {
+        navigateTo(navEl.dataset.nav);
+        return;
+      }
+
+      // Lightbox club
+      const lbClub = target.closest("[data-lightbox-club]");
+      if (lbClub) {
+        e.stopPropagation();
+        const club = PitchEngine.getClubById(state, lbClub.dataset.lightboxClub);
+        if (club) {
+          openLightbox({
+            title: club.name,
+            subtitle: `${club.abbr} · ${club.stadium || "Estadio"}`,
+            imgSrc: club.crest,
+            fallbackText: club.abbr,
+            c1: club.colorPrimary,
+            c2: club.colorSecondary,
+          });
+        }
+        return;
+      }
+
+      // Lightbox media
+      const lbMedia = target.closest("[data-lightbox-media]");
+      if (lbMedia) {
+        e.stopPropagation();
+        const key = lbMedia.dataset.lightboxMedia;
+        openLightbox({
+          title: lbMedia.dataset.lightboxTitle || "Insignia",
+          subtitle: "PitchSim · Liquid Glass",
+          imgSrc: state.media[key],
+          fallbackText: lbMedia.dataset.lightboxFallback || "🏆",
+          c1: "#0a84ff",
+          c2: "#bf5af2",
         });
-      };
+        return;
+      }
+
+      // Subtabs
+      const subtabEl = target.closest("[data-subtab]");
+      if (subtabEl) {
+        const group = subtabEl.dataset.subtab;
+        const val = subtabEl.dataset.val;
+        if (group === "liga") UI.ligaTab = val;
+        if (group === "copa") UI.copaTab = val;
+        if (group === "supercopa") UI.supercopaTab = val;
+        render();
+        return;
+      }
+
+      // Specific button actions (checked before row/card taps)
+      const actionEl = target.closest("[data-action]");
+      if (actionEl) {
+        const action = actionEl.dataset.action;
+
+        if (action === "go-back") {
+          navigateTo(UI.prevView || "clubs", { dir: "left" });
+          return;
+        }
+        if (action === "close-modal") {
+          closeModal();
+          return;
+        }
+        if (action === "close-lightbox") {
+          closeLightbox();
+          return;
+        }
+        if (action === "seed-demo") {
+          PitchEngine.seedDemoClubs(state);
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "start-season") {
+          PitchEngine.startNewSeason(state);
+          UI.selectedJornada = 0;
+          UI.selectedCopaRound = 0;
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "select-jornada") {
+          UI.selectedJornada = parseInt(actionEl.dataset.round, 10) || 0;
+          render();
+          return;
+        }
+        if (action === "select-copa-round") {
+          UI.selectedCopaRound = parseInt(actionEl.dataset.round, 10) || 0;
+          render();
+          return;
+        }
+        if (action === "sim-match") {
+          e.stopPropagation();
+          PitchEngine.simulateMatch(state, actionEl.dataset.comp, actionEl.dataset.matchId);
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "sim-match-modal") {
+          const comp = actionEl.dataset.comp;
+          const mid = actionEl.dataset.matchId;
+          PitchEngine.simulateMatch(state, comp, mid);
+          PitchEngine.saveState(state);
+          render();
+          openH2HModal(comp, mid);
+          return;
+        }
+        if (action === "sim-jornada") {
+          const idx = parseInt(actionEl.dataset.round, 10) || 0;
+          PitchEngine.simulateMatchday(state, idx);
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "sim-copa-round") {
+          const idx = parseInt(actionEl.dataset.round, 10) || 0;
+          PitchEngine.simulateCopaRound(state, idx);
+          UI.selectedCopaRound = getNextUnplayedCopaRound();
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "finalize-season") {
+          PitchEngine.finalizeSeason(state);
+          UI.selectedJornada = 0;
+          UI.selectedCopaRound = 0;
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "open-h2h") {
+          openH2HModal(actionEl.dataset.comp, actionEl.dataset.matchId);
+          return;
+        }
+        if (action === "open-club-form") {
+          openClubFormModal(actionEl.dataset.clubId || null);
+          return;
+        }
+        if (action === "open-rivalry-form") {
+          openRivalryFormModal(actionEl.dataset.clubId);
+          return;
+        }
+        if (action === "remove-rivalry") {
+          e.stopPropagation();
+          PitchEngine.removeRivalry(state, actionEl.dataset.rivalryId);
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "toggle-division") {
+          PitchEngine.toggleClubDivision(state, actionEl.dataset.clubId);
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "clear-media") {
+          state.media[actionEl.dataset.mediaKey] = null;
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "save-meta") {
+          const l = document.getElementById("meta-liga-name");
+          const c = document.getElementById("meta-copa-name");
+          const s = document.getElementById("meta-supercopa-name");
+          if (l && l.value.trim()) state.meta.ligaName = l.value.trim();
+          if (c && c.value.trim()) state.meta.copaName = c.value.trim();
+          if (s && s.value.trim()) state.meta.supercopaName = s.value.trim();
+          PitchEngine.saveState(state);
+          render();
+          return;
+        }
+        if (action === "export-json") {
+          const json = PitchEngine.exportStateJSON(state);
+          const blob = new Blob([json], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `pitchsim-backup-T${state.seasonNumber}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          return;
+        }
+        if (action === "reset-all") {
+          if (window.confirm("¿Seguro que quieres borrar toda la liga, clubes e historial?")) {
+            state = PitchEngine.resetState();
+            UI.selectedJornada = 0;
+            UI.selectedCopaRound = 0;
+            navigateTo("liga");
+          }
+          return;
+        }
+      }
+
+      // Open Club Profile
+      const openClubEl = target.closest("[data-open-club]");
+      if (openClubEl) {
+        closeModal();
+        navigateTo("club-profile", { clubId: openClubEl.dataset.openClub });
+      }
+    });
+
+    // Form Submissions (Club & Rivalry)
+    document.addEventListener("submit", async (e) => {
+      if (e.target.id === "club-form") {
+        e.preventDefault();
+        const form = e.target;
+        const fd = new FormData(form);
+        const clubId = form.dataset.clubId;
+        const fileInput = form.querySelector('input[name="crestFile"]');
+        let crestData = undefined;
+
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          try {
+            crestData = await readImageAsDataURL(fileInput.files[0], 320);
+          } catch (err) {
+            alert(err.message);
+            return;
+          }
+        }
+
+        const payload = {
+          name: String(fd.get("name") || "").trim(),
+          abbr: String(fd.get("abbr") || "").trim().toUpperCase(),
+          stadium: String(fd.get("stadium") || "").trim() || "Estadio Municipal",
+          capacity: Math.max(3000, parseInt(fd.get("capacity"), 10) || 25000),
+          colorPrimary: fd.get("colorPrimary") || "#0a84ff",
+          colorSecondary: fd.get("colorSecondary") || "#1c1c28",
+          founded: parseInt(fd.get("founded"), 10) || 2027,
+        };
+        if (crestData !== undefined) payload.crest = crestData;
+
+        if (clubId) {
+          PitchEngine.updateClub(state, clubId, payload);
+        } else {
+          payload.rating = Math.min(95, Math.max(40, parseInt(fd.get("rating"), 10) || 72));
+          payload.inLeague = fd.get("inLeague") !== "false";
+          PitchEngine.createClub(state, payload);
+        }
+
+        PitchEngine.saveState(state);
+        closeModal();
+        render();
+      } else if (e.target.id === "rivalry-form") {
+        e.preventDefault();
+        const form = e.target;
+        const fd = new FormData(form);
+        PitchEngine.addRivalry(state, form.dataset.clubA, fd.get("clubB"), String(fd.get("name") || "").trim());
+        PitchEngine.saveState(state);
+        closeModal();
+        render();
+      }
+    });
+
+    // File Inputs (Media uploads & JSON import)
+    document.addEventListener("change", async (e) => {
+      const mediaKey = e.target.dataset && e.target.dataset.mediaUpload;
+      if (mediaKey && e.target.files && e.target.files[0]) {
+        try {
+          state.media[mediaKey] = await readImageAsDataURL(e.target.files[0], 384);
+          PitchEngine.saveState(state);
+          render();
+        } catch (err) {
+          alert(err.message);
+        }
+        return;
+      }
+
+      if (e.target.id === "import-json-input" && e.target.files && e.target.files[0]) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            state = PitchEngine.importStateJSON(reader.result);
+            PitchEngine.saveState(state);
+            UI.selectedJornada = getNextUnplayedJornada();
+            UI.selectedCopaRound = getNextUnplayedCopaRound();
+            navigateTo("liga");
+          } catch (err) {
+            alert("Archivo JSON inválido: " + err.message);
+          }
+        };
+        reader.readAsText(e.target.files[0]);
+      }
     });
   }
 
-  // ---- 6. HISTORIAL GENERAL & RÉCORDS DE FEDERACIÓN ----
-  function renderHistorial(title, subtitle, left, main) {
-    setHeaderEmblem(state.settings.federationLogo);
-    title.textContent = "Historial";
-    subtitle.textContent = `${state.history.length} temporada(s) completadas`;
+  /* ------------------------------------------------------------------------
+     Bootstrap & Diagnostic Guard
+     ------------------------------------------------------------------------ */
 
-    const recReplay = state.longestReplayRecord;
-    const bestAtt = PitchEngine.getBestLeagueAttendanceSeason(state);
-
-    let html = `
-      <div class="stats-grid">
-        <div class="glass-surface stat-card">
-          <div class="stat-card-title">Récord de Replays</div>
-          ${recReplay
-            ? `<div style="margin-top:6px;font-weight:800;font-size:17px;">${recReplay.replays} replay(s)</div>
-               <div class="stat-card-sub">${esc(recReplay.season)} · ${esc(recReplay.clubA)} vs ${esc(recReplay.clubB)}</div>`
-            : `<div class="stat-card-sub" style="margin-top:6px;">Sin replays aún.</div>`}
-        </div>
-        <div class="glass-surface stat-card">
-          <div class="stat-card-title">Mejor Temp. Asistencia</div>
-          ${bestAtt
-            ? `<div style="margin-top:6px;font-weight:800;font-size:17px;">${bestAtt.pct}%</div>
-               <div class="stat-card-sub">${esc(bestAtt.season)} · ${PitchEngine.formatNumber(bestAtt.avgAtt)} prom.</div>`
-            : `<div class="stat-card-sub" style="margin-top:6px;">Sin registro aún.</div>`}
-        </div>
+  function showBootError(msg) {
+    const target = document.getElementById("main-content") || document.body;
+    target.innerHTML = `
+      <div class="glass-surface onboarding-card" style="margin:20px 16px;text-align:left">
+        <div class="badge-tag" style="background:rgba(255,69,58,0.25);color:#ff453a">Error de carga</div>
+        <h3 style="margin:10px 0 6px">Falta sincronizar un archivo</h3>
+        <p style="margin:0;font-size:13px;color:var(--text-soft);line-height:1.5">${esc(msg)}</p>
       </div>
+    `;
+  }
 
-      <div class="section-label">Temporadas Completadas</div>`;
+  function init() {
+    els = {
+      topBarLeft: document.getElementById("top-bar-left"),
+      navBtn: document.getElementById("nav-pill-btn"),
+      navPillIcon: document.getElementById("nav-pill-icon"),
+      navPillLabel: document.getElementById("nav-pill-label"),
+      navBackdrop: document.getElementById("nav-backdrop"),
+      navPopover: document.getElementById("nav-popover"),
+      navIndicator: document.getElementById("nav-glass-indicator"),
+      navList: document.getElementById("nav-popover-list"),
+      headerEmblem: document.getElementById("header-brand-emblem"),
+      headerTitle: document.getElementById("header-title"),
+      headerSubtitle: document.getElementById("header-subtitle"),
+      mainContent: document.getElementById("main-content"),
+      modalOverlay: document.getElementById("modal-overlay"),
+      modalSheet: document.getElementById("modal-sheet"),
+      lightboxOverlay: document.getElementById("lightbox-overlay"),
+      lightboxContent: document.getElementById("lightbox-content"),
+    };
 
-    if (!state.history.length) {
-      html += `<div class="glass-surface history-card" style="color:var(--text-dim);text-align:center;">Completa tu primera temporada para construir los archivos históricos de ${esc(state.settings.federationName)}.</div>`;
-    } else {
-      state.history.forEach((h) => {
-        const attSeason = (state.leagueAttendanceHistory || []).find((a) => a.season === h.season);
-        html += `
-          <div class="glass-surface history-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>Temporada ${esc(h.season)}</strong>
-              ${h.isDouble ? `<span class="badge-tag gold">Doblete</span>` : ""}
-            </div>
-            <div class="history-row"><span>${esc(state.settings.leagueName)}</span><strong>${esc(h.leagueChamp)}</strong></div>
-            <div class="history-row"><span style="color:var(--text-dim);">Subcampeón</span><span>${esc(h.leagueRunner)}</span></div>
-            <div class="history-row"><span>${esc(state.settings.cupName)}</span><strong>${esc(h.cupChamp)}</strong></div>
-            ${h.supercupChamp ? `<div class="history-row"><span>${esc(state.settings.supercupName)}</span><strong>${esc(h.supercupChamp)}</strong></div>` : ""}
-            ${attSeason ? `<div class="history-row" style="color:var(--text-dim);font-size:11.5px;margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.07);"><span>Asistencia media de Liga</span><span>${PitchEngine.formatNumber(attSeason.avgAtt)} (${attSeason.pct}%)</span></div>` : ""}
-          </div>`;
-      });
+    const missingIds = Object.keys(els).filter((k) => !els[k]);
+    if (missingIds.length) {
+      showBootError(`Tu index.html no coincide con app.js (faltan elementos: ${missingIds.join(", ")}). Pídeme index.html para sincronizarlo.`);
+      return;
     }
 
-    main.innerHTML = html;
+    if (!window.PitchEngine || typeof window.PitchEngine.loadState !== "function") {
+      showBootError("No se encontró window.PitchEngine. Revisa que engine.js esté actualizado y cargado antes de app.js en index.html.");
+      return;
+    }
+
+    state = PitchEngine.loadState();
+    UI.selectedJornada = getNextUnplayedJornada();
+    UI.selectedCopaRound = getNextUnplayedCopaRound();
+    bindEvents();
+    render();
   }
 
-  // ---- 7. AJUSTES (Identidad Institucional, Logos, Trofeos y Respaldo) ----
-  function renderAjustes(title, subtitle, left, main) {
-    setHeaderEmblem(state.settings.federationLogo);
-    title.textContent = "Ajustes";
-    subtitle.textContent = "Identidad, logos, trofeos y respaldo";
-
-    const s = state.settings;
-    const mediaSlots = [
-      { key: "federationLogo", title: "Logo Federación", icon: "🏛️" },
-      { key: "leagueLogo", title: "Logo Liga", icon: "🏟️" },
-      { key: "leagueTrophy", title: "Trofeo Liga", icon: "🏆" },
-      { key: "cupLogo", title: "Logo Copa", icon: "🛡️" },
-      { key: "cupTrophy", title: "Trofeo Copa", icon: "🏆" },
-      { key: "supercupLogo", title: "Logo Supercopa", icon: "✨" },
-      { key: "supercupTrophy", title
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
