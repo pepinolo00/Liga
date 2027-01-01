@@ -33,7 +33,6 @@
     clubs: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6l7-3z"/></svg>`,
     settings: `<svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
     stadium: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="8" rx="9" ry="3.5"/><path d="M3 8v8c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V8"/><path d="M7.5 11.2v7.6M16.5 11.2v7.6"/></svg>`,
-    pin: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg>`,
     rivalry: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.2 3 5.5 5.4 5.5 10a5.5 5.5 0 1 1-11 0c0-2.5 1.2-4.6 2.5-6.2.2 1.8 1.3 2.7 2.4 2.7-.2-2.2.1-4.3.6-6.5z"/></svg>`,
     play: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.2v13.6L18.6 12 7 5.2z"/></svg>`,
     edit: `<svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"/></svg>`,
@@ -130,8 +129,7 @@
     const cls = extraClass ? ` ${extraClass}` : "";
     if (!club) {
       return `
-        <div class="club-badge ${sz}${cls}" style="background:rgba(255,255,255,0.08)">
-          <span class="crest-glass-sheen" aria-hidden="true"></span>
+        <div class="club-badge ${sz}${cls}" style="background:rgba(255,255,255,0.06)">
           <span class="club-badge-mono">?</span>
         </div>
       `;
@@ -143,9 +141,8 @@
 
     if (club.crest) {
       return `
-        <div class="club-badge ${sz} has-crest glass-crest${cls}" ${attrs}>
+        <div class="club-badge ${sz} has-crest${cls}" style="--c1:${c1};--c2:${c2}" ${attrs}>
           <span class="crest-tint-layer" style="background:${grad}" aria-hidden="true"></span>
-          <span class="crest-glass-sheen" aria-hidden="true"></span>
           <img src="${club.crest}" alt="${esc(club.name)}">
         </div>
       `;
@@ -153,8 +150,7 @@
 
     const fontSize = sz === "xs" ? "9px" : sz === "sm" ? "11px" : sz === "lg" ? "28px" : "14px";
     return `
-      <div class="club-badge ${sz} glass-crest${cls}" style="background:${grad}" ${attrs}>
-        <span class="crest-glass-sheen" aria-hidden="true"></span>
+      <div class="club-badge ${sz}${cls}" style="background:${grad};--c1:${c1};--c2:${c2}" ${attrs}>
         <span class="club-badge-mono" style="font-size:${fontSize}">${esc(club.abbr || club.name.slice(0, 3).toUpperCase())}</span>
       </div>
     `;
@@ -166,16 +162,14 @@
     const clickAttrs = `data-lightbox-media="${esc(mediaKey)}" data-lightbox-title="${esc(label || "")}"`;
     if (src) {
       return `
-        <div class="club-badge ${sz} has-crest glass-crest tappable" ${clickAttrs}>
-          <span class="crest-tint-layer" style="background:linear-gradient(135deg, rgba(10,132,255,0.45), rgba(191,90,242,0.35))" aria-hidden="true"></span>
-          <span class="crest-glass-sheen" aria-hidden="true"></span>
+        <div class="club-badge ${sz} has-crest tappable" ${clickAttrs}>
+          <span class="crest-tint-layer" style="background:linear-gradient(135deg, rgba(10,132,255,0.35), rgba(94,92,230,0.28))" aria-hidden="true"></span>
           <img src="${src}" alt="${esc(label || "")}">
         </div>
       `;
     }
     return `
-      <div class="club-badge ${sz} glass-crest tappable" style="background:linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))" ${clickAttrs}>
-        <span class="crest-glass-sheen" aria-hidden="true"></span>
+      <div class="club-badge ${sz} tappable" style="background:rgba(255,255,255,0.07)" ${clickAttrs}>
         <span class="badge-svg-wrap">${fallbackSvg}</span>
       </div>
     `;
@@ -318,6 +312,12 @@
       `;
     }).join("");
 
+    if (els.appHeader) {
+      els.appHeader.classList.toggle("hidden", UI.view === "club-profile");
+    }
+
+    if (UI.view === "club-profile") return;
+
     let title = "PitchSim";
     let subtitle = `Temporada ${state.seasonNumber}`;
     let emblemHtml = "";
@@ -341,24 +341,15 @@
       const inB = state.clubs.length - inL;
       subtitle = `${inL} en Liga · ${inB} en Banco`;
       emblemHtml = `
-        <div class="club-badge md glass-crest" style="background:linear-gradient(135deg,#0a84ff,#5e5ce6)">
-          <span class="crest-glass-sheen" aria-hidden="true"></span>
+        <div class="club-badge md" style="background:rgba(255,255,255,0.07)">
           <span class="badge-svg-wrap">${ICONS.clubs}</span>
         </div>
       `;
-    } else if (UI.view === "club-profile") {
-      const club = PitchEngine.getClubById(state, UI.selectedClubId);
-      title = club ? club.name : "Perfil del Club";
-      subtitle = club
-        ? `${club.city ? `${club.city} · ` : ""}${club.stadium || "Estadio"}`
-        : "";
-      emblemHtml = renderClubBadge(club, "md", club ? `data-lightbox-club="${club.id}"` : "", club ? "tappable" : "");
     } else if (UI.view === "ajustes") {
       title = "Ajustes";
       subtitle = "Identidad visual, respaldos y datos";
       emblemHtml = `
-        <div class="club-badge md glass-crest" style="background:linear-gradient(135deg,#636366,#2c2c2e)">
-          <span class="crest-glass-sheen" aria-hidden="true"></span>
+        <div class="club-badge md" style="background:rgba(255,255,255,0.07)">
           <span class="badge-svg-wrap">${ICONS.settings}</span>
         </div>
       `;
@@ -379,9 +370,9 @@
     const rivalry = home && away ? PitchEngine.getRivalry(state, home.id, away.id) : null;
     const h2h = home && away ? PitchEngine.getH2H(state, home.id, away.id) : null;
 
-    const cHome = hexToRgba(home ? home.colorPrimary : "#0a84ff", 0.22);
-    const cAway = hexToRgba(away ? away.colorPrimary : "#ff453a", 0.22);
-    const bgStyle = `background: linear-gradient(95deg, ${cHome} 0%, rgba(24,24,32,0.78) 50%, ${cAway} 100%)`;
+    const cHome = hexToRgba(home ? home.colorPrimary : "#0a84ff", 0.16);
+    const cAway = hexToRgba(away ? away.colorPrimary : "#ff453a", 0.16);
+    const bgStyle = `background: linear-gradient(95deg, ${cHome} 0%, rgba(16,17,22,0.88) 50%, ${cAway} 100%)`;
 
     let statusHtml = "";
     if (match.played) {
@@ -859,12 +850,8 @@
     const c2 = c.colorSecondary || "#1c1c28";
 
     return `
-      <div class="glass-surface profile-hero" style="background:linear-gradient(160deg, ${hexToRgba(c1, 0.28)} 0%, rgba(18,20,28,0.84) 72%)">
-        <div class="profile-crest-stage tappable" data-lightbox-club="${c.id}" style="--club-c1:${c1};--club-c2:${c2}">
-          <span class="crest-stage-glow" aria-hidden="true"></span>
-          ${renderClubBadge(c, "lg")}
-        </div>
-        <div class="profile-badge-hint">Toca el escudo para verlo en cristal</div>
+      <section class="profile-hero" style="--hero-c1:${hexToRgba(c1, 0.24)};--hero-c2:${hexToRgba(c2, 0.18)}">
+        ${renderClubBadge(c, "lg", `data-lightbox-club="${c.id}"`, "tappable profile-main-crest")}
         <h2>${esc(c.name)}</h2>
         <div class="profile-meta-pill">
           <span>${esc(c.abbr)}</span>
@@ -875,16 +862,16 @@
         <div class="foundation-line">
           Fundado en ${esc(c.founded || "2027")} · ${esc(c.stadium || "Estadio Municipal")} (${formatNumber(c.capacity)})
         </div>
-        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center">
+        <div class="profile-actions">
           <button class="glass-pill sm" data-action="open-club-form" data-club-id="${c.id}">${ICONS.edit} Editar</button>
           <button class="glass-pill sm" data-action="open-rivalry-form" data-club-id="${c.id}">${ICONS.rivalry} Rivalidad</button>
           ${canSwap ? `<button class="glass-pill sm" data-action="toggle-division" data-club-id="${c.id}">${c.inLeague ? "Mover a Banco" : "Subir a Liga"}</button>` : ""}
         </div>
-      </div>
+      </section>
 
       <div class="glass-surface rating-card">
         <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-dim)">Valoración Global</div>
+          <div class="stat-card-title">Valoración Global</div>
           <div><span class="rating-big">${Math.round(c.rating)}</span> <span class="rating-denom">/ 100</span></div>
         </div>
         <div class="rating-stars-col">
@@ -1016,8 +1003,7 @@
           const src = state.media[slot.key];
           return `
             <div class="glass-surface media-slot-card">
-              <div class="media-preview-box glass-crest tappable" data-lightbox-media="${slot.key}" data-lightbox-title="${esc(slot.title)}">
-                <span class="crest-glass-sheen" aria-hidden="true"></span>
+              <div class="media-preview-box tappable" data-lightbox-media="${slot.key}" data-lightbox-title="${esc(slot.title)}">
                 ${src ? `<img src="${src}" alt="${esc(slot.title)}">` : `<span class="media-svg-fallback">${slot.fallback}</span>`}
               </div>
               <div class="media-slot-title">${esc(slot.title)}</div>
@@ -1090,7 +1076,7 @@
     const pD = Math.round((h2h.draws / total) * 100);
     const pB = Math.max(0, 100 - pA - pD);
 
-    const heroBg = `linear-gradient(100deg, ${hexToRgba(home.colorPrimary, 0.3)} 0%, rgba(20,20,28,0.85) 50%, ${hexToRgba(away.colorPrimary, 0.3)} 100%)`;
+    const heroBg = `linear-gradient(100deg, ${hexToRgba(home.colorPrimary, 0.24)} 0%, rgba(16,17,22,0.9) 50%, ${hexToRgba(away.colorPrimary, 0.24)} 100%)`;
 
     openModal(`
       <div class="modal-header">
@@ -1298,12 +1284,8 @@
 
     els.lightboxContent.innerHTML = `
       <div class="lightbox-slab-wrap" style="--slab-c1:${primary};--slab-c2:${secondary}">
-        <span class="lightbox-ambient-halo" aria-hidden="true"></span>
         <div class="lightbox-glass-slab ${imgSrc ? "has-img" : "no-crest"}">
           <span class="slab-color-refract" aria-hidden="true"></span>
-          <span class="slab-frost-layer" aria-hidden="true"></span>
-          <span class="slab-glass-sheen" aria-hidden="true"></span>
-          <span class="slab-glass-rim" aria-hidden="true"></span>
           ${innerVisual}
         </div>
       </div>
@@ -1411,11 +1393,11 @@
         const key = lbMedia.dataset.lightboxMedia;
         openLightbox({
           title: lbMedia.dataset.lightboxTitle || "Insignia",
-          subtitle: "PitchSim · Liquid Glass",
+          subtitle: "PitchSim",
           imgSrc: state.media[key],
           fallbackSvg: getMediaSlotFallback(key),
           c1: "#0a84ff",
-          c2: "#bf5af2",
+          c2: "#5e5ce6",
         });
         return;
       }
@@ -1680,6 +1662,7 @@
 
   function init() {
     els = {
+      appHeader: document.querySelector(".app-header"),
       topBarLeft: document.getElementById("top-bar-left"),
       navBtn: document.getElementById("nav-pill-btn"),
       navPillIcon: document.getElementById("nav-pill-icon"),
@@ -1698,7 +1681,8 @@
       lightboxContent: document.getElementById("lightbox-content"),
     };
 
-    const missingIds = Object.keys(els).filter((k) => !els[k]);
+    const requiredKeys = Object.keys(els).filter((k) => k !== "appHeader");
+    const missingIds = requiredKeys.filter((k) => !els[k]);
     if (missingIds.length) {
       showBootError(`Tu index.html no coincide con app.js (faltan elementos: ${missingIds.join(", ")}).`);
       return;
