@@ -70,6 +70,22 @@ button {
 }
 
 /* --------------------------------------------------------------------------
+   SVG Icons (Minimalist SF-Style)
+   -------------------------------------------------------------------------- */
+
+.ui-svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.ui-svg.sm {
+  width: 14px;
+  height: 14px;
+}
+
+/* --------------------------------------------------------------------------
    Ambient Liquid Background & App Shell
    -------------------------------------------------------------------------- */
 
@@ -190,6 +206,14 @@ button {
   min-height: 36px;
 }
 
+.season-kicker {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
 .nav-pill-wrap {
   position: relative;
 }
@@ -215,21 +239,27 @@ button {
 }
 
 .nav-pill-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  padding: 3px;
 }
 
 .nav-pill-icon img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.nav-pill-icon .ui-svg {
+  width: 15px;
+  height: 15px;
 }
 
 .nav-pill-chevron {
@@ -255,7 +285,7 @@ button {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 224px;
+  width: 228px;
   padding: 6px;
   z-index: 45;
   border-radius: 20px;
@@ -325,24 +355,37 @@ button {
 }
 
 .nav-menu-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  color: var(--text-soft);
+  flex-shrink: 0;
+}
+
+.nav-menu-icon.has-img {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 2px;
 }
 
 .nav-menu-icon img {
-  width: 20px;
-  height: 20px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+
+.nav-menu-item.active .nav-menu-icon {
+  color: #fff;
 }
 
 .nav-menu-check {
   opacity: 0;
   color: var(--accent);
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
 }
 
 .nav-menu-item.active .nav-menu-check {
@@ -393,7 +436,7 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   Club Badges (Refractive Liquid Glass)
+   Club Badges (Liquid Glass Specular Crest)
    -------------------------------------------------------------------------- */
 
 .club-badge {
@@ -404,8 +447,11 @@ button {
   border-radius: 14px;
   overflow: hidden;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .club-badge.xs {
@@ -427,20 +473,39 @@ button {
 }
 
 .club-badge.lg {
-  width: 88px;
-  height: 88px;
-  border-radius: 24px;
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  border-width: 1.5px;
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.55),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+    inset 0 -1.5px 3px rgba(255, 255, 255, 0.16);
 }
 
 .club-badge.has-crest {
-  background: rgba(14, 16, 24, 0.55);
+  background: rgba(16, 18, 28, 0.42);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
 }
 
 .crest-tint-layer {
   position: absolute;
-  inset: 0;
-  opacity: 0.42;
+  inset: -12%;
+  opacity: 0.52;
+  filter: blur(8px) saturate(150%);
   z-index: 1;
+  pointer-events: none;
+}
+
+.crest-glass-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 55% at 24% 8%, rgba(255, 255, 255, 0.44), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 44%, rgba(255, 255, 255, 0.12) 100%);
 }
 
 .club-badge.has-crest img {
@@ -449,7 +514,35 @@ button {
   width: 78%;
   height: 78%;
   object-fit: contain;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+.club-badge-mono {
+  position: relative;
+  z-index: 2;
+  font-weight: 850;
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.badge-svg-wrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.club-badge.md .badge-svg-wrap .ui-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.club-badge.lg .badge-svg-wrap .ui-svg {
+  width: 40px;
+  height: 40px;
 }
 
 /* --------------------------------------------------------------------------
@@ -526,6 +619,7 @@ button {
 }
 
 .pill-nav-btn {
+  position: relative;
   flex-shrink: 0;
   padding: 7px 13px;
   border-radius: var(--radius-pill);
@@ -535,6 +629,11 @@ button {
   font-size: 12px;
   font-weight: 700;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.pill-nav-btn.done {
+  border-color: rgba(48, 209, 88, 0.38);
+  color: #9ff2b4;
 }
 
 .pill-nav-btn.active {
@@ -655,7 +754,10 @@ button {
 }
 
 .rivalry-banner {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -670,6 +772,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 10px 14px 4px;
   font-size: 11px;
   color: var(--text-dim);
@@ -677,10 +780,17 @@ button {
 }
 
 .match-stadium-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 72%;
+}
+
+.match-stadium-chip span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 68%;
 }
 
 .match-grid {
@@ -763,6 +873,9 @@ button {
 }
 
 .match-h2h-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: #7cc0ff;
   font-weight: 700;
 }
@@ -942,9 +1055,21 @@ button {
 }
 
 .palmares-trophy-mini {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trophy-svg-fallback {
+  color: var(--gold);
+}
+
+.trophy-svg-fallback .ui-svg {
+  width: 100%;
+  height: 100%;
 }
 
 .palmares-titles-num {
@@ -983,7 +1108,7 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   Clubs Directory & Club Profile
+   Clubs Directory & Club Profile (with Liquid Glass Crest Stage)
    -------------------------------------------------------------------------- */
 
 .club-row {
@@ -1051,16 +1176,51 @@ button {
 }
 
 .profile-hero {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 24px 18px 20px;
+  padding: 26px 18px 20px;
   margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.profile-crest-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 32px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+}
+
+.crest-stage-glow {
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--club-c1, #0a84ff), transparent 62%),
+              radial-gradient(circle at 75% 75%, var(--club-c2, #1c1c28), transparent 64%);
+  opacity: 0.45;
+  filter: blur(22px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.profile-crest-stage .club-badge {
+  position: relative;
+  z-index: 1;
 }
 
 .profile-badge-hint {
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 11px;
   color: var(--text-dim);
 }
@@ -1075,6 +1235,8 @@ button {
 .profile-meta-pill {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   padding: 4px 12px;
   border-radius: var(--radius-pill);
@@ -1176,7 +1338,7 @@ button {
 .stat-card-title {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 11px;
   font-weight: 750;
   text-transform: uppercase;
@@ -1185,9 +1347,13 @@ button {
 }
 
 .trophy-icon-sm {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   object-fit: contain;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .stat-card-value {
@@ -1215,6 +1381,7 @@ button {
 .streak-dots {
   display: flex;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .streak-dot {
@@ -1338,21 +1505,38 @@ button {
 }
 
 .media-preview-box {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
   overflow: hidden;
 }
 
 .media-preview-box img {
-  width: 82%;
-  height: 82%;
+  position: relative;
+  z-index: 2;
+  width: 78%;
+  height: 78%;
   object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+}
+
+.media-svg-fallback {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  color: var(--text-soft);
+}
+
+.media-svg-fallback .ui-svg {
+  width: 28px;
+  height: 28px;
 }
 
 .media-slot-title {
@@ -1399,6 +1583,16 @@ button {
 .form-input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.22);
+}
+
+.form-hint {
+  margin: -4px 0 12px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: rgba(10, 132, 255, 0.12);
+  border: 1px solid rgba(10, 132, 255, 0.26);
+  font-size: 12px;
+  color: var(--text-soft);
 }
 
 .color-picker-wrap {
@@ -1535,7 +1729,7 @@ button {
 }
 
 /* --------------------------------------------------------------------------
-   Liquid Glass Lightbox
+   Liquid Glass Crest Lightbox (Thick Frosted Crystal Slab)
    -------------------------------------------------------------------------- */
 
 .lightbox-overlay {
@@ -1546,9 +1740,9 @@ button {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(4, 5, 10, 0.78);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(4, 6, 12, 0.78);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
   animation: fadeIn 0.2s ease;
 }
 
@@ -1560,38 +1754,130 @@ button {
   animation: popIn 0.28s var(--ease-spring);
 }
 
+.lightbox-slab-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox-ambient-halo {
+  position: absolute;
+  inset: -34px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 28% 26%, var(--slab-c1, #0a84ff), transparent 58%),
+    radial-gradient(circle at 74% 76%, var(--slab-c2, #1c1c28), transparent 60%);
+  opacity: 0.62;
+  filter: blur(44px);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .lightbox-glass-slab {
   position: relative;
-  width: 220px;
-  height: 220px;
-  border-radius: 42px;
+  z-index: 1;
+  width: 236px;
+  height: 236px;
+  border-radius: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 2px 1px rgba(255, 255, 255, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(255, 255, 255, 0.11) 100%
+  );
+  box-shadow:
+    0 34px 80px rgba(0, 0, 0, 0.72),
+    0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
 .slab-color-refract {
   position: absolute;
-  inset: 0;
-  opacity: 0.48;
+  inset: -18%;
   z-index: 1;
+  background:
+    radial-gradient(circle at 22% 20%, var(--slab-c1, #0a84ff) 0%, transparent 56%),
+    radial-gradient(circle at 80% 82%, var(--slab-c2, #1c1c28) 0%, transparent 58%),
+    linear-gradient(135deg, var(--slab-c1, #0a84ff), var(--slab-c2, #1c1c28));
+  opacity: 0.56;
+  filter: blur(22px) saturate(165%);
+  pointer-events: none;
+}
+
+.slab-frost-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgba(16, 18, 28, 0.22);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  pointer-events: none;
+}
+
+.slab-glass-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 42% at 28% 4%, rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0) 64%),
+    linear-gradient(132deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0) 56%, rgba(255, 255, 255, 0.14) 100%),
+    radial-gradient(ellipse 70% 28% at 70% 100%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 68%);
+  mix-blend-mode: screen;
+}
+
+.slab-glass-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow:
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.72),
+    inset 0 -2px 3px rgba(255, 255, 255, 0.22),
+    inset 2px 0 2px rgba(255, 255, 255, 0.28),
+    inset -2px 0 2px rgba(0, 0, 0, 0.28);
 }
 
 .lightbox-glass-slab img {
   position: relative;
-  z-index: 2;
-  width: 78%;
-  height: 78%;
+  z-index: 4;
+  width: 74%;
+  height: 74%;
   object-fit: contain;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.58));
+}
+
+.lightbox-svg-fallback {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  color: rgba(255, 255, 255, 0.92);
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+}
+
+.lightbox-svg-fallback .ui-svg {
+  width: 84px;
+  height: 84px;
+}
+
+.lightbox-mono-fallback {
+  position: relative;
+  z-index: 4;
+  font-size: 64px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow: 0 8px 22px rgba(0, 0, 0, 0.58);
 }
 
 .lightbox-title {
-  margin: 18px 0 4px;
+  margin: 22px 0 4px;
   font-size: 22px;
   font-weight: 900;
 }
