@@ -23,9 +23,19 @@
           aria-haspopup="true"
           aria-controls="nav-popover"
         >
-          <span id="nav-pill-icon" class="nav-pill-icon">⚽</span>
+          <span id="nav-pill-icon" class="nav-pill-icon" aria-hidden="true">
+            <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <polygon points="12 7.5 16 10.4 14.5 15 9.5 15 8 10.4 12 7.5"/>
+              <path d="M12 3v4.5M20.5 9.2L16 10.4M17.4 19.2L14.5 15M6.6 19.2L9.5 15M3.5 9.2L8 10.4"/>
+            </svg>
+          </span>
           <span id="nav-pill-label">Liga</span>
-          <span class="nav-pill-chevron" aria-hidden="true">▾</span>
+          <span class="nav-pill-chevron" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9l6 6 6-6"/>
+            </svg>
+          </span>
         </button>
 
         <div id="nav-popover" class="nav-popover hidden" role="menu">
