@@ -83,9 +83,10 @@
     if (!Array.isArray(merged.history.clubSeasons)) merged.history.clubSeasons = [];
 
     merged.clubs.forEach((c) => {
+      if (typeof c.city !== "string") c.city = "";
       if (!Array.isArray(c.identityHistory)) c.identityHistory = [];
       if (typeof c.expansionStreak !== "number") c.expansionStreak = 0;
-      if (typeof c.rating !== "number") c.rating = 72;
+      if (typeof c.rating !== "number") c.rating = 50;
       if (typeof c.capacity !== "number") c.capacity = 25000;
       if (typeof c.inLeague !== "boolean") c.inLeague = true;
     });
@@ -157,12 +158,13 @@
       id: uid("club"),
       name,
       abbr,
+      city: String(data.city || "").trim(),
       stadium: String(data.stadium || "Estadio Municipal").trim(),
       capacity: clamp(parseInt(data.capacity, 10) || 25000, 3000, 150000),
       colorPrimary: data.colorPrimary || "#0a84ff",
       colorSecondary: data.colorSecondary || "#1c1c28",
       founded: parseInt(data.founded, 10) || 2027,
-      rating: clamp(Number(data.rating) || 72, 40, 95),
+      rating: 50,
       inLeague: data.inLeague !== false,
       crest: data.crest || null,
       expansionStreak: 0,
@@ -205,9 +207,10 @@
       });
     }
 
-    if (patch.name !== undefined) club.name = patch.name;
-    if (patch.abbr !== undefined) club.abbr = patch.abbr.toUpperCase().slice(0, 4);
-    if (patch.stadium !== undefined) club.stadium = patch.stadium;
+    if (patch.name !== undefined) club.name = String(patch.name).trim();
+    if (patch.abbr !== undefined) club.abbr = String(patch.abbr).trim().toUpperCase().slice(0, 4);
+    if (patch.city !== undefined) club.city = String(patch.city || "").trim();
+    if (patch.stadium !== undefined) club.stadium = String(patch.stadium).trim();
     if (patch.capacity !== undefined) club.capacity = clamp(parseInt(patch.capacity, 10) || club.capacity, 3000, 150000);
     if (patch.colorPrimary !== undefined) club.colorPrimary = patch.colorPrimary;
     if (patch.colorSecondary !== undefined) club.colorSecondary = patch.colorSecondary;
@@ -260,24 +263,24 @@
 
   function seedDemoClubs(state) {
     const presets = [
-      { name: "Atlético Norte", abbr: "ATN", stadium: "Arena del Norte", capacity: 52000, colorPrimary: "#0a84ff", colorSecondary: "#09254d", founded: 1945, rating: 83, inLeague: true },
-      { name: "Real Metropolitano", abbr: "RMT", stadium: "Estadio Real", capacity: 61000, colorPrimary: "#e5e5ea", colorSecondary: "#1c2a48", founded: 1928, rating: 85, inLeague: true },
-      { name: "Deportivo Sierra", abbr: "DSI", stadium: "Volcán de la Sierra", capacity: 44000, colorPrimary: "#ff9f0a", colorSecondary: "#1d2654", founded: 1960, rating: 81, inLeague: true },
-      { name: "Club Aurora", abbr: "AUR", stadium: "Estadio del Sol", capacity: 38000, colorPrimary: "#ff453a", colorSecondary: "#4d0b08", founded: 1952, rating: 78, inLeague: true },
-      { name: "Unión Pacífico", abbr: "UPA", stadium: "Puerto Arena", capacity: 34000, colorPrimary: "#30d158", colorSecondary: "#0c3b1e", founded: 1971, rating: 76, inLeague: true },
-      { name: "Sporting Valle", abbr: "SPV", stadium: "Parque del Valle", capacity: 31000, colorPrimary: "#bf5af2", colorSecondary: "#2c1142", founded: 1966, rating: 75, inLeague: true },
-      { name: "Ferroviarios FC", abbr: "FER", stadium: "La Estación", capacity: 28000, colorPrimary: "#5e5ce6", colorSecondary: "#181847", founded: 1934, rating: 74, inLeague: true },
-      { name: "Titanes del Sur", abbr: "TSU", stadium: "Coloso del Sur", capacity: 41000, colorPrimary: "#ff375f", colorSecondary: "#2a0c18", founded: 1982, rating: 77, inLeague: true },
-      { name: "Juventud Costa", abbr: "JCO", stadium: "Brisa Marina", capacity: 24000, colorPrimary: "#64d2ff", colorSecondary: "#0e3b52", founded: 1991, rating: 71, inLeague: true },
-      { name: "Halcones Unidos", abbr: "HAL", stadium: "Nido Olímpico", capacity: 26500, colorPrimary: "#ffd60a", colorSecondary: "#292304", founded: 1978, rating: 72, inLeague: true },
-      { name: "Mineros CF", abbr: "MIN", stadium: "Estadio de Plata", capacity: 22000, colorPrimary: "#ac8e68", colorSecondary: "#292218", founded: 1958, rating: 69, inLeague: true },
-      { name: "Estrella Roja", abbr: "ERO", stadium: "Campo Central", capacity: 29000, colorPrimary: "#d70015", colorSecondary: "#1c1c1e", founded: 1949, rating: 73, inLeague: true },
-      { name: "Bravos del Este", abbr: "BRA", stadium: "Estadio del Este", capacity: 19000, colorPrimary: "#32ade6", colorSecondary: "#122b3d", founded: 2004, rating: 68, inLeague: false },
-      { name: "Lagos SC", abbr: "LAG", stadium: "Ribera Arena", capacity: 18500, colorPrimary: "#30b0c7", colorSecondary: "#0e3038", founded: 2011, rating: 67, inLeague: false },
+      { name: "Atlético Norte", abbr: "ATN", city: "Monterrey", stadium: "Arena del Norte", capacity: 52000, colorPrimary: "#0a84ff", colorSecondary: "#09254d", founded: 1945, inLeague: true },
+      { name: "Real Metropolitano", abbr: "RMT", city: "Ciudad Central", stadium: "Estadio Real", capacity: 61000, colorPrimary: "#e5e5ea", colorSecondary: "#1c2a48", founded: 1928, inLeague: true },
+      { name: "Deportivo Sierra", abbr: "DSI", city: "Monterrey", stadium: "Volcán de la Sierra", capacity: 44000, colorPrimary: "#ff9f0a", colorSecondary: "#1d2654", founded: 1960, inLeague: true },
+      { name: "Club Aurora", abbr: "AUR", city: "Ciudad Central", stadium: "Estadio del Sol", capacity: 38000, colorPrimary: "#ff453a", colorSecondary: "#4d0b08", founded: 1952, inLeague: true },
+      { name: "Unión Pacífico", abbr: "UPA", city: "Puerto Pacífico", stadium: "Puerto Arena", capacity: 34000, colorPrimary: "#30d158", colorSecondary: "#0c3b1e", founded: 1971, inLeague: true },
+      { name: "Sporting Valle", abbr: "SPV", city: "Valle Verde", stadium: "Parque del Valle", capacity: 31000, colorPrimary: "#bf5af2", colorSecondary: "#2c1142", founded: 1966, inLeague: true },
+      { name: "Ferroviarios FC", abbr: "FER", city: "San Luis", stadium: "La Estación", capacity: 28000, colorPrimary: "#5e5ce6", colorSecondary: "#181847", founded: 1934, inLeague: true },
+      { name: "Titanes del Sur", abbr: "TSU", city: "Mérida", stadium: "Coloso del Sur", capacity: 41000, colorPrimary: "#ff375f", colorSecondary: "#2a0c18", founded: 1982, inLeague: true },
+      { name: "Juventud Costa", abbr: "JCO", city: "Puerto Pacífico", stadium: "Brisa Marina", capacity: 24000, colorPrimary: "#64d2ff", colorSecondary: "#0e3b52", founded: 1991, inLeague: true },
+      { name: "Halcones Unidos", abbr: "HAL", city: "Querétaro", stadium: "Nido Olímpico", capacity: 26500, colorPrimary: "#ffd60a", colorSecondary: "#292304", founded: 1978, inLeague: true },
+      { name: "Mineros CF", abbr: "MIN", city: "Zacatecas", stadium: "Estadio de Plata", capacity: 22000, colorPrimary: "#ac8e68", colorSecondary: "#292218", founded: 1958, inLeague: true },
+      { name: "Estrella Roja", abbr: "ERO", city: "Guadalajara", stadium: "Campo Central", capacity: 29000, colorPrimary: "#d70015", colorSecondary: "#1c1c1e", founded: 1949, inLeague: true },
+      { name: "Bravos del Este", abbr: "BRA", city: "Veracruz", stadium: "Estadio del Este", capacity: 19000, colorPrimary: "#32ade6", colorSecondary: "#122b3d", founded: 2004, inLeague: false },
+      { name: "Lagos SC", abbr: "LAG", city: "Chapala", stadium: "Ribera Arena", capacity: 18500, colorPrimary: "#30b0c7", colorSecondary: "#0e3038", founded: 2011, inLeague: false },
     ];
 
     const created = presets.map((p) => createClub(state, p));
-    if (created.length >= 4) {
+    if (created.length >= 9) {
       addRivalry(state, created[0].id, created[2].id, "Clásico de la Montaña");
       addRivalry(state, created[1].id, created[3].id, "Derbi de la Capital");
       addRivalry(state, created[4].id, created[8].id, "Clásico del Pacífico");
@@ -290,7 +293,7 @@
 
   function generateLigaRounds(clubIds, seasonNumber) {
     const ids = shuffle(clubIds);
-    if (ids.length % 2 !== 0) ids.push(null); // Descanso (bye)
+    if (ids.length % 2 !== 0) ids.push(null);
 
     const n = ids.length;
     const half = n / 2;
@@ -338,7 +341,6 @@
       rot.unshift(rot.pop());
     }
 
-    // Vuelta (localía invertida)
     const secondLeg = firstLeg.map((round, idx) => {
       const jNum = firstLeg.length + idx + 1;
       return round.map((m) => ({
@@ -375,12 +377,10 @@
     const n = participants.length;
     if (n < 2) return [];
 
-    // Mayor potencia de 2 <= n
     let p = 1;
     while (p * 2 <= n) p *= 2;
     const prelimCount = n - p;
 
-    // Construir árbol principal desde p equipos hasta la Final
     const mainRounds = [];
     let matchCount = p / 2;
     while (matchCount >= 1) {
@@ -410,7 +410,6 @@
       matchCount = matchCount / 2;
     }
 
-    // Enlazar cada ronda principal con la siguiente
     for (let r = 0; r < mainRounds.length - 1; r++) {
       const curr = mainRounds[r].matches;
       const next = mainRounds[r + 1].matches;
@@ -420,7 +419,6 @@
       }
     }
 
-    // Recolectar los p huecos de la primera ronda principal (primero locales, luego visitantes)
     const firstMain = mainRounds[0].matches;
     const slots = [];
     for (let i = 0; i < firstMain.length; i++) {
@@ -430,14 +428,12 @@
       slots.push({ match: firstMain[i], slot: "awayId" });
     }
 
-    // Equipos con pase directo (byes)
     const byeCount = p - prelimCount;
     let cursor = 0;
     for (let i = 0; i < byeCount; i++) {
       slots[i].match[slots[i].slot] = participants[cursor++];
     }
 
-    // Ronda preliminar si n no es potencia de 2
     if (prelimCount > 0) {
       const prelimMatches = [];
       for (let i = 0; i < prelimCount; i++) {
@@ -473,7 +469,6 @@
     const activeIds = active.map((c) => c.id);
     const ligaRounds = generateLigaRounds(activeIds, state.seasonNumber);
 
-    // En Copa participan todos los clubes registrados (Liga + Banco)
     const copaPool = state.clubs.map((c) => c.id);
     const copaRounds = generateCopaRounds(copaPool, state.seasonNumber);
 
@@ -896,7 +891,7 @@
   }
 
   function ratingToStars(rating) {
-    const raw = ((clamp(rating || 70, 40, 95) - 40) / 55) * 4.5 + 0.5;
+    const raw = ((clamp(rating || 50, 40, 95) - 40) / 55) * 4.5 + 0.5;
     return Math.round(raw * 10) / 10;
   }
 
@@ -908,7 +903,7 @@
       const m = r.matches.find((x) => x.homeId === clubId || x.awayId === clubId);
       if (m) {
         if (i === rounds.length - 1 && m.played) {
-          stage = m.winnerId === clubId ? "Campeón 🏆" : "Subcampeón";
+          stage = m.winnerId === clubId ? "Campeón" : "Subcampeón";
         } else {
           stage = r.name;
         }
