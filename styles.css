@@ -1968,3 +1968,45 @@ button {
     font-size: 20px;
   }
 }
+/* Corrección de capas para que el menú quede encima del backdrop */
+.ambient-bg {
+  z-index: -1;
+}
+
+.app-shell {
+  z-index: auto !important;
+  isolation: auto !important;
+  transform: none !important;
+}
+
+#appHeader,
+#appMain {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-backdrop {
+  z-index: 40 !important;
+}
+
+.top-bar {
+  z-index: 60 !important;
+}
+
+.nav-pill-wrap {
+  position: relative;
+  z-index: 70 !important;
+}
+
+.nav-popover {
+  z-index: 75 !important;
+  pointer-events: auto !important;
+}
+
+.modal-overlay {
+  z-index: 100 !important;
+}
+
+.lightbox-overlay {
+  z-index: 120 !important;
+}
