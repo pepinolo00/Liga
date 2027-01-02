@@ -1,74 +1,65 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#07080d">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>PitchSim · Simulador de Liga</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
+  <div id="navBackdrop" class="nav-backdrop hidden"></div>
 
   <div class="app-shell">
     <nav class="top-bar" aria-label="Navegación principal">
-      <div id="top-bar-left" class="top-bar-left"></div>
+      <div id="topBarLeft" class="top-bar-left"></div>
 
       <div class="nav-pill-wrap">
         <button
-          type="button"
-          id="nav-pill-btn"
+          id="navPillBtn"
           class="nav-pill-btn"
+          type="button"
           aria-expanded="false"
           aria-haspopup="true"
-          aria-controls="nav-popover"
+          aria-controls="navPopover"
         >
-          <span id="nav-pill-icon" class="nav-pill-icon" aria-hidden="true">
-            <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"/>
-              <polygon points="12 7.5 16 10.4 14.5 15 9.5 15 8 10.4 12 7.5"/>
-              <path d="M12 3v4.5M20.5 9.2L16 10.4M17.4 19.2L14.5 15M6.6 19.2L9.5 15M3.5 9.2L8 10.4"/>
-            </svg>
-          </span>
-          <span id="nav-pill-label">Liga</span>
-          <span class="nav-pill-chevron" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 9l6 6 6-6"/>
+          <span id="navPillIcon" class="nav-pill-icon"></span>
+          <span id="navPillLabel">Liga</span>
+          <span class="nav-pill-chevron">
+            <svg class="ui-svg sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
             </svg>
           </span>
         </button>
 
-        <div id="nav-popover" class="nav-popover hidden" role="menu">
+        <div id="navPopover" class="nav-popover hidden" role="menu">
           <div class="nav-popover-inner">
-            <div id="nav-glass-indicator" class="nav-glass-indicator" aria-hidden="true"></div>
-            <div id="nav-popover-list" class="nav-popover-list"></div>
+            <div id="navGlassIndicator" class="nav-glass-indicator"></div>
+            <div id="navPopoverList" class="nav-popover-list"></div>
           </div>
         </div>
       </div>
     </nav>
 
-    <div id="nav-backdrop" class="nav-backdrop hidden" aria-hidden="true"></div>
-
-    <header class="app-header">
-      <div id="header-brand-emblem"></div>
+    <header id="appHeader" class="app-header">
+      <div id="headerBadge"></div>
       <div class="header-titles">
-        <h1 id="header-title">PitchSim</h1>
-        <p id="header-subtitle">Temporada 1</p>
+        <h1 id="headerTitle">Primera División</h1>
+        <p id="headerSubtitle">Temporada 1 · 1867-68</p>
       </div>
     </header>
 
-    <main id="main-content"></main>
+    <main id="appMain"></main>
   </div>
 
-  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
-    <div id="modal-sheet" class="modal-sheet"></div>
-  </div>
-
-  <div id="lightbox-overlay" class="lightbox-overlay hidden" role="dialog" aria-modal="true">
-    <div id="lightbox-content" class="lightbox-content"></div>
-  </div>
+  <div id="modalRoot"></div>
+  <div id="lightboxRoot"></div>
 
   <script src="engine.js"></script>
+  <script src="graphics.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
