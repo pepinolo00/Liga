@@ -30,6 +30,20 @@
   - Arranca en **1867-68** (`Temporada 1 · 1867-68`).
   - Encabezados e imágenes: `Temporada X · 1867-68`.
   - Etiquetas compactas: `T1 (1867-68)`.
+### Sistema de movimiento y transiciones (sutil tipo iOS)
+- **Propiedades permitidas:** únicamente `transform` y `opacity` (sin animar `blur`, sombras ni anchos en iOS Safari).
+- **Curvas base (CSS custom properties):**
+  - `--ease-ios: cubic-bezier(0.22, 1, 0.36, 1)` — frenado suave para desplazamientos, *fades* y hojas modales.
+  - `--ease-ios-spring: cubic-bezier(0.34, 1.18, 0.64, 1)` — asentamiento elástico muy discreto (sin efecto goma).
+- **Interacciones:**
+  - **Botones / píldoras (`.nav-pill-btn`, `.pill-nav-btn`):** `:active` a `scale(0.94)` (~120 ms) y retorno con `--ease-ios-spring` (~220 ms).
+  - **Tarjetas y escudos (`.match-card`, `.club-badge.tappable`):** `:active` a `scale(0.97)` (~120 ms) y retorno con `--ease-ios` (~220 ms).
+  - **Menú desplegable (`.nav-popover` + `.nav-backdrop`):** en lugar de `display: none` brusco en `setNavOpen()`, `transform-origin: top right`, entrada desde `scale(0.94) translateY(-6px)` + `opacity: 0` (220 ms `--ease-ios-spring`) y salida en 150 ms `--ease-ios`.
+  - **Indicador y check (`.nav-glass-indicator`, `.nav-menu-check`):** deslizamiento con `--ease-ios-spring` y *pop* sutil en el check al activarse.
+  - **Pestañas segmentadas (`.seg-btn`):** pastilla deslizante con `--ease-ios-spring`.
+  - **Cambio de vistas (`view-slide-left` / `view-slide-right`):** entrada con `--ease-ios` (~240–260 ms) y distancia corta.
+  - **Modales y visor (`.modal-sheet`, `.lightbox-glass-slab`):** entrada suave de la hoja (`translateY(20px)` → `0`, ~260 ms) y zoom sutil del bloque de cristal (`scale(0.92)` → `1`, ~240 ms); en `app.js`, espera de ~180 ms al cerrar antes de limpiar `innerHTML`.
+- **Accesibilidad:** respetar `@media (prefers-reduced-motion: reduce)` desactivando desplazamientos y dejando solo *fades* rápidos.
 
 ---
 
